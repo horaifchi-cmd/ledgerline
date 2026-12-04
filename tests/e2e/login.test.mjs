@@ -175,3 +175,26 @@ test("a signed-out visitor can use the calculator, without prices", async () => 
   assert.equal(image.headers.get("content-type"), "image/png");
   assert.match(await (await fetch(`${WEB}/robots.txt`)).text(), /Allow: \/tools\//);
 });
+
+test("the chart page shows what a saved report says", async () => {
+  const email = `chart-${Date.now()}@auth-e2e.local`;
+  const page = await (await fetch(`${WEB}/sign-in`)).text();
+  const sent = await (await submit(page, { email })).text();
+  const code = await until(async () => apiLog.match(new RegExp(`sign-in code for ${email} .*?: (\\d{6})`))?.[1], "the code");
+  const cookie = (await submit(sent, { code })).headers.getSetCookie().find((value) => value.startsWith("mi_session=")).split(";")[0];
+  const made = await (await fetch(`${API}/v1/analyses`, {
+    method: "POST", headers: { cookie, "content-type": "application/json", "idempotency-key": `chart-${Date.now()}` },
+    body: JSON.stringify({ symbol: "NVDA", timeframe: "1D", depth: "deep" }),
+  })).json();
+  const read = async (path) => readerText(await (await fetch(`${WEB}${path}`, { headers: { cookie } })).text());
+  const chart = await read("/analysis/NVDA");
+  const report = await read(`/analyses/${made.id}`);
+  const { facts, scenarios } = made.report;
+  const money = (value) => value.toFixed(2);
+  for (const shared of [facts.structure.label, scenarios[0].title, money(facts.levels[0].price)]) {
+    assert.ok(chart.includes(shared), `chart shows ${shared}`);
+    assert.ok(report.includes(shared), `report shows ${shared}`);
+  }
+  assert.ok(chart.includes(facts.levels[0].id) && chart.includes("STRUCT-1D"), "the same evidence tags");
+  assert.doesNotMatch(chart, /Contracting range/);
+});

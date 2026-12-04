@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 
 import { formatPrice } from "@/lib/format";
-import type { Bar, Level } from "@/lib/analysis";
+import type { Bar, Level } from "@/lib/chart-facts.mjs";
 import { COPY } from "@/lib/copy";
-import { COMPACT_WIDTH } from "@/lib/chart-window.mjs";
+import { COMPACT_WIDTH, priceExtent, spacedLabels } from "@/lib/chart-window.mjs";
 
 const WIDE = { width: 760, height: 360 };
 const COMPACT_HEIGHT = 330;
@@ -28,11 +28,16 @@ export function CandleChart({
   symbol,
   levels = [],
   totalBars,
+  ema20 = [],
+  ema50 = [],
 }: {
   bars: Bar[];
   symbol: string;
   levels?: Level[];
   totalBars?: number;
+  /** Engine averages aligned with bars. */
+  ema20?: (number | null)[];
+  ema50?: (number | null)[];
 }) {
   const [cursor, setCursor] = useState<number | null>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -66,8 +71,7 @@ export function CandleChart({
   const slot = plotW / bars.length;
   const body = Math.max(1.8, Math.min(BODY, slot * 0.62));
 
-  const rawHigh = Math.max(...bars.map((b) => b.h));
-  const rawLow = Math.min(...bars.map((b) => b.l));
+  const [rawLow, rawHigh] = priceExtent(bars, ema20, ema50);
   const padY = (rawHigh - rawLow) * 0.06 || rawHigh * 0.02;
   const high = rawHigh + padY;
   const low = rawLow - padY;
@@ -83,16 +87,7 @@ export function CandleChart({
     low + ((high - low) * i) / gridCount,
   );
 
-  const closes = bars.map((b) => b.c);
-  const sma = (period: number) =>
-    closes.map((_, i) => {
-      if (i < period - 1) return null;
-      const slice = closes.slice(i - period + 1, i + 1);
-      return slice.reduce((sum, value) => sum + value, 0) / period;
-    });
-
-  const sma20 = sma(20);
-  const sma50 = sma(50);
+  const labelled = spacedLabels(levels.map((level) => ({ id: level.id, y: y(level.price) })));
 
   const pathFor = (values: Array<number | null>) => {
     const parts: string[] = [];
@@ -191,8 +186,8 @@ export function CandleChart({
           );
         })}
 
-        <path d={pathFor(sma20)} fill="none" stroke="#5B8DEF" strokeWidth={1.4} opacity={0.95} />
-        <path d={pathFor(sma50)} fill="none" stroke="#B9A6DD" strokeWidth={1.4} opacity={0.9} />
+        <path d={pathFor(ema20)} fill="none" stroke="#5B8DEF" strokeWidth={1.4} opacity={0.95} />
+        <path d={pathFor(ema50)} fill="none" stroke="#B9A6DD" strokeWidth={1.4} opacity={0.9} />
 
         {bars.map((bar, i) => {
           const up = bar.c >= bar.o;
@@ -237,7 +232,7 @@ export function CandleChart({
 
         {/* Labels are drawn over the candles so they stay readable. */}
         {levels.map((level) => {
-          if (level.price < low || level.price > high) return null;
+          if (level.price < low || level.price > high || !labelled.has(level.id)) return null;
           const resistance = level.role === "Resistance";
           return (
             <g key={`label-${level.id}`} pointerEvents="none">
@@ -348,8 +343,8 @@ export function ChartLegend() {
         flexWrap: "wrap",
       }}
     >
-      <span style={{ color: "#8AB4F8" }}>— SMA 20</span>
-      <span style={{ color: "#B9A6DD" }}>– – SMA 50</span>
+      <span style={{ color: "#8AB4F8" }}>— EMA 20</span>
+      <span style={{ color: "#B9A6DD" }}>– – EMA 50</span>
       <span style={{ color: "#E0B07A" }}>– – resistance</span>
       <span style={{ color: "#7FCFB0" }}>– – support</span>
       <span style={{ color: "var(--faint)" }}>volume</span>

@@ -4,7 +4,7 @@ import { useActionState, useEffect, useMemo, useState } from "react";
 
 import { generateAnalysisAction, type GenerateState } from "@/app/actions";
 import { BarsTable, CandleChart, ChartLegend } from "@/components/candle-chart";
-import type { Frame } from "@/lib/analysis";
+import type { Frame } from "@/lib/chart-facts.mjs";
 import type { Depth, Timeframe } from "@/lib/types";
 import {
   COMPACT_WIDTH,
@@ -191,6 +191,8 @@ export function ChartPanel({ frames, symbol }: { frames: Frame[]; symbol: string
       ) : (
         <div className="chart-wrap">
           <CandleChart
+          ema20={frame.ema20.slice(safeStart, safeStart + size)}
+          ema50={frame.ema50.slice(safeStart, safeStart + size)}
             bars={visible}
             symbol={symbol}
             levels={levels}

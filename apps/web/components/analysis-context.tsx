@@ -1,4 +1,4 @@
-import type { Facts } from "@/lib/analysis";
+import type { Facts } from "@/lib/chart-facts.mjs";
 import { formatPrice, formatPercent } from "@/lib/format";
 import { Badge } from "@/components/ui";
 import { IconInfo, IconLock } from "@/components/icons";
@@ -27,33 +27,35 @@ function Strength({ value }: { value: number }) {
 }
 
 export function AnalysisContext({ facts, price, sym }: { facts: Facts; price: number; sym: string }) {
-  const regimeTone = facts.regime.score >= 3 ? "up" : facts.regime.score <= 1 ? "down" : undefined;
+  const passed = facts.trend.passed.filter(Boolean).length;
+  const trendTone = passed >= 3 ? "up" : passed <= 1 ? "down" : undefined;
 
   return (
     <div className="context">
-      <section className="ctx-card" aria-labelledby="regime-heading">
+      <section className="ctx-card" aria-labelledby="trend-heading">
         <div className="ctx-head">
-          <h2 id="regime-heading">Regime</h2>
+          <h2 id="trend-heading">{COPY.chart.trendTitle(facts.timeframe)}</h2>
           <div className="grow" />
-          <Badge tone={regimeTone} dot>{checkSummary(facts.regime.passed)}</Badge>
+          <Badge tone={trendTone} dot>{checkSummary(facts.trend.passed)}</Badge>
         </div>
         <div className="ctx-body">
           <div className="regime-row">
-            <div className="big">{facts.regime.label}</div>
+            <div className="big">{facts.trend.label}</div>
             <span className="badge warn">Demo</span>
           </div>
           <ul className="check-list">
-            {facts.regime.checks.map((check, index) => {
-              const passed = facts.regime.passed[index] === true;
+            {facts.trend.checks.map((check, index) => {
+              const ok = facts.trend.passed[index] === true;
               return (
-                <li key={check} className={passed ? "pass" : "fail"}>
-                  <span className="mark" aria-hidden="true">{passed ? "✓" : "✗"}</span>
-                  <span className="visually-hidden">{passed ? "Passed: " : "Failed: "}</span>
+                <li key={check} className={ok ? "pass" : "fail"}>
+                  <span className="mark" aria-hidden="true">{ok ? "✓" : "✗"}</span>
+                  <span className="visually-hidden">{ok ? "Passed: " : "Failed: "}</span>
                   <span>{check}</span>
                 </li>
               );
             })}
           </ul>
+          <div className="kv"><span>{COPY.chart.regimeLabel}</span><b>{facts.regime.label ?? COPY.chart.regimeMissing}</b></div>
           <p className="levels-note">{COPY.chart.context}</p>
         </div>
       </section>
@@ -132,7 +134,7 @@ export function AnalysisContext({ facts, price, sym }: { facts: Facts; price: nu
             <p><b>Confirmation.</b> {scenario.confirmation}</p>
             <p className="inv">Invalidation · {scenario.invalidation}</p>
             <div className="evidence" style={{ marginTop: 8 }}>
-              {scenario.evidence.map((id) => (
+              {scenario.evidenceIds.map((id) => (
                 <span className="ev" key={id}>{id}</span>
               ))}
             </div>
@@ -140,6 +142,7 @@ export function AnalysisContext({ facts, price, sym }: { facts: Facts; price: nu
         ))}
         <div className="ctx-body">
           <p className="levels-note" style={{ marginTop: 0 }}>
+            {COPY.chart.matches}{" "}
             Scenarios state a trigger, a confirmation, an invalidation, and the evidence they
             depend on. No targets, no probabilities, no advice.
           </p>
@@ -176,10 +179,10 @@ export function AnalysisContext({ facts, price, sym }: { facts: Facts; price: nu
           </div>
           <div className="kv"><span>Timeframe</span><b>{facts.timeframe}</b></div>
           <div className="kv"><span>ATR 14</span><b>{formatPrice(facts.atr)} · {facts.atrPct.toFixed(2)}%</b></div>
-          <div className="kv"><span>ATR percentile</span><b>{ordinal(facts.atrPercentile)}</b></div>
+          <div className="kv"><span>ATR percentile</span><b>{facts.atrPercentile != null ? ordinal(facts.atrPercentile) : "—"}</b></div>
           <div className="kv"><span>RSI 14</span><b>{facts.rsi.toFixed(1)} · {facts.rsiLabel}</b></div>
-          <div className="kv"><span>Relative volume</span><b>{facts.relVolume.toFixed(2)}×</b></div>
-          <div className="kv"><span>20-bar range</span><b>{facts.low20.toFixed(2)} – {facts.high20.toFixed(2)}</b></div>
+          <div className="kv"><span>Relative volume</span><b>{facts.relVolume != null ? `${facts.relVolume.toFixed(2)}×` : "—"}</b></div>
+          <div className="kv"><span>{facts.range.bars}-bar range</span><b>{facts.range.low.toFixed(2)} – {facts.range.high.toFixed(2)}</b></div>
         </div>
       </section>
 

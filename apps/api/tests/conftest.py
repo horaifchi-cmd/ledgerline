@@ -50,7 +50,7 @@ from app.models import (
 from app.repositories import bars as bars_repo
 from app.repositories.instruments import invalidate
 from app.routers.account import profile_bucket
-from app.routers.analyses import analysis_bucket, copilot_bucket, preview_bucket
+from app.routers.analyses import analysis_bucket, context_bucket, copilot_bucket, preview_bucket
 from app.routers.watchlist import watchlist_bucket
 from app.routers.instruments import bars_bucket, search_bucket
 from app.seed_bars import seed as seed_bars
@@ -130,6 +130,7 @@ def clean_limits_and_cache() -> None:
     analysis_bucket.reset()
     preview_bucket.reset()
     copilot_bucket.reset()
+    context_bucket.reset()
     _reset_account_artifacts()
     yield
 
