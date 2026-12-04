@@ -140,7 +140,7 @@ test("no developer wording on any rendered page", async () => {
 
   const found = [];
   const pages = ["/", "/search", "/analyses", "/history", "/settings", "/settings/billing", "/analysis/NVDA", `/analyses/${id}`, "/analysis/NOPE", "/no-such-page"];
-  for (const path of [...pages, "signed-out:/sign-in", "signed-out:/tools/risk-calculator?ticker=NVDA", "signed-out:/terms", "signed-out:/privacy"]) {
+  for (const path of [...pages, "signed-out:/sign-in", "signed-out:/tools/risk-calculator?ticker=NVDA", "signed-out:/terms", "signed-out:/privacy", "signed-out:/risk-disclaimer"]) {
     const signedOut = path.startsWith("signed-out:");
     const response = await fetch(`${WEB}${path.replace("signed-out:", "")}`, { headers: signedOut ? {} : { cookie } });
     const text = readerText(await response.text());
@@ -197,4 +197,19 @@ test("the chart page shows what a saved report says", async () => {
   }
   assert.ok(chart.includes(facts.levels[0].id) && chart.includes("STRUCT-1D"), "the same evidence tags");
   assert.doesNotMatch(chart, /Contracting range/);
+});
+
+test("legal pages are written, public and linked, and no optional script loads unasked", async () => {
+  for (const [path, heading] of [["/privacy", "Privacy Policy"], ["/terms", "Terms of Service"], ["/risk-disclaimer", "Risk Disclaimer"]]) {
+    const response = await fetch(`${WEB}${path}`, { redirect: "manual" });
+    assert.equal(response.status, 200, path);
+    const text = readerText(await response.text());
+    assert.ok(text.includes(heading), path);
+    assert.doesNotMatch(text, /has not been written|needs legal review|placeholder/i);
+  }
+  for (const path of ["/sign-in", "/tools/risk-calculator"]) {
+    const html = await (await fetch(`${WEB}${path}`)).text();
+    for (const link of ["/privacy", "/terms", "/risk-disclaimer"]) assert.ok(html.includes(`href="${link}"`), `${path} links ${link}`);
+    assert.doesNotMatch(html, /<script[^>]+src="https?:\/\//, "no third-party scripts");
+  }
 });

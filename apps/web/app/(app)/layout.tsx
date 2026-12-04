@@ -5,6 +5,7 @@ import { getSession } from "@/lib/session";
 import { Rail, MobileTabs } from "@/components/rail";
 import { TopBar } from "@/components/topbar";
 import { SampleBanner } from "@/components/ui";
+import { SiteFooter } from "@/components/site-footer";
 import { ServiceUnavailable } from "@/components/service-unavailable";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -43,6 +44,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <main className="content" id="main" tabIndex={-1}>
           {meta ? <SampleBanner asOf={meta.asOf} /> : null}
           {me ? children : <ServiceUnavailable detail="GET /v1/me failed" />}
+          <SiteFooter />
         </main>
       </div>
       <MobileTabs />

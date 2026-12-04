@@ -126,7 +126,21 @@ def usage_summary(db: Session, account: Account) -> dict[str, object]:
         )
         or 0
     )
-    total = account.entitlement.credits_per_period
+    # Top-ups are positive adjustment lines. Monthly grant lines only record the
+    # plan's own allowance, so they are not added a second time.
+    adjusted = (
+        db.scalar(
+            select(func.coalesce(func.sum(UsageLedger.credits_delta), 0)).where(
+                UsageLedger.user_id == account.user_id,
+                UsageLedger.created_at >= period_start,
+                UsageLedger.status == "committed",
+                UsageLedger.kind == "adjustment",
+                UsageLedger.credits_delta > 0,
+            )
+        )
+        or 0
+    )
+    total = account.entitlement.credits_per_period + int(adjusted)
     committed_int = int(consumed)
     return {
         "plan": account.entitlement.plan,
