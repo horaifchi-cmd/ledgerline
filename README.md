@@ -64,6 +64,21 @@ ENV_FILE=.env .venv/bin/python -m app.tools.narrate_version <version_id>  # demo
 
 Run the live test against a test database: the suite writes to `DATABASE_URL`.
 
+## Sign-in
+
+Google (OpenID Connect with PKCE) or an emailed single-use link; no passwords.
+The first sign-in creates a Free account (5 credits a month, 10 watchlist names,
+1D Basic reports). The browser reaches the API's `/v1/auth/*` routes through the
+web origin, and both end in the same signed session cookie as before. Settings are
+listed in `apps/api/.env.example`. Apply `migrations/0004_auth.sql` with
+`python -m app.seed_dev`. With `EMAIL_PROVIDER=console` the link prints in the API
+console. The demo account works only with `DEMO_MODE=true` on both services.
+
+Before going public: put the web app behind a host that sets `X-Forwarded-For`
+(the per-IP limit depends on it), write the Terms and Privacy pages, and note that
+mail scanners which open links can use up a sign-in link. `npm run build && npm run
+test:e2e` runs the end-to-end sign-in test.
+
 ## Run it locally
 
 Requirements: Node 22+, Python 3.12+.
@@ -98,9 +113,8 @@ cd apps/api && .venv/bin/python -m app.seed_dev
 `SESSION_SECRET` must match the value in `apps/web/.env.local`; both sides sign
 and verify the same demo cookie.
 
-Open <http://127.0.0.1:3000>. The sign-in page creates a local demo session via
-a signed, HttpOnly cookie. No email or password is collected, and no request
-leaves the machine except font files from Google Fonts.
+Open <http://127.0.0.1:3000> and sign in (see Sign-in above). For the demo
+account, set `DEMO_MODE=true` for both services.
 
 The API docs are at <http://127.0.0.1:8000/docs>. Bind both services to
 loopback only.
