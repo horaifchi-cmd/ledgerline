@@ -25,3 +25,5 @@
 
 # Test scratch output
 **/.test-build/
+
+**/.test-build-legal/

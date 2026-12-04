@@ -1,4 +1,4 @@
-const PUBLIC = new Set(["/sign-in", "/sign-up", "/terms", "/privacy"]);
+const PUBLIC = new Set(["/sign-in", "/sign-up", "/terms", "/privacy", "/risk-disclaimer"]);
 
 /** Pages and routes a signed-out visitor may reach. Everything else is protected. */
 export function isPublicPath(pathname) {

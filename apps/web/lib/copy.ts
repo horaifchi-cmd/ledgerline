@@ -95,6 +95,14 @@ export const COPY = {
     atrUnknown: "That ticker isn't one Ledgerline covers, or there isn't enough history for it.",
     atrNote: "Demo data. ATR is the average daily range over 14 bars; presets are distances, not suggestions.",
   },
+  consent: {
+    title: "Cookies",
+    body: "We use the cookies needed to sign you in. Analytics and marketing stay off unless you allow them.",
+    more: "How we use cookies",
+    essential: "Only essential",
+    all: "Allow optional",
+    settings: "Cookie settings",
+  },
   report: {
     exportNote: "Download this report as a Markdown file, with its sources and disclaimer.",
     integrity: "Each saved version keeps its own figures and evidence.",

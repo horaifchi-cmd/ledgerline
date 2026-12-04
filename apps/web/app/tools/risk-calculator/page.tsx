@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { BrandMark } from "@/components/icons";
 import { RiskCalculator } from "@/components/risk-calculator";
+import { SiteFooter } from "@/components/site-footer";
 import { COPY } from "@/lib/copy";
 import { normalizeTicker } from "@/lib/position-size.mjs";
 import { getSession } from "@/lib/session";
@@ -32,11 +33,10 @@ export default async function RiskCalculatorPage({ searchParams }: { searchParam
       <main>
         <h1 className="display">{COPY.calculator.heading}</h1>
         <p className="sub">{COPY.calculator.intro}</p>
+        <p className="calc-disclaimer">{COPY.calculator.disclaimer} · <a href="/risk-disclaimer">Risk Disclaimer</a></p>
         <RiskCalculator signedIn={signedIn} initialTicker={normalizeTicker(typeof params.ticker === "string" ? params.ticker : "")} />
       </main>
-      <footer className="calc-footer">
-        {COPY.calculator.disclaimer} · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }
