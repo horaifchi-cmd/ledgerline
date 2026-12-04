@@ -28,10 +28,11 @@ _REFUSAL_FALLBACKS = {"claude-sonnet-5-5": "claude-sonnet-5"}
 _FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 class ProviderError(Exception):
-    def __init__(self, code: str, message: str) -> None:
+    def __init__(self, code: str, message: str, status: int | None = None) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
+        self.status = status
 
 @dataclass(frozen=True)
 class ProviderResult:
@@ -97,8 +98,8 @@ class OpenAICompatibleProvider:
                 raw = response.read(2_000_000)
         except HTTPError as error:
             if error.code == 429:
-                raise ProviderError("model_rate_limited", "The model provider is rate limiting requests.") from None
-            raise ProviderError("model_http_error", "The model provider rejected the request.") from None
+                raise ProviderError("model_rate_limited", "The model provider is rate limiting requests.", 429) from None
+            raise ProviderError("model_http_error", "The model provider rejected the request.", error.code) from None
         except (TimeoutError, socket.timeout):
             raise ProviderError("model_timeout", "The model provider did not respond in time.") from None
         except URLError as error:
@@ -176,9 +177,9 @@ class AnthropicProvider:
         except anthropic.APITimeoutError:
             raise ProviderError("model_timeout", "The model provider did not respond in time.") from None
         except anthropic.RateLimitError:
-            raise ProviderError("model_rate_limited", "The model provider is rate limiting requests.") from None
-        except anthropic.APIStatusError:
-            raise ProviderError("model_http_error", "The model provider rejected the request.") from None
+            raise ProviderError("model_rate_limited", "The model provider is rate limiting requests.", 429) from None
+        except anthropic.APIStatusError as error:
+            raise ProviderError("model_http_error", "The model provider rejected the request.", error.status_code) from None
         except anthropic.APIError:
             raise ProviderError("model_unavailable", "The model provider is unreachable.") from None
 

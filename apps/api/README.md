@@ -48,7 +48,8 @@ completions. Every billed call is written to `ai_spend`
 (`migrations/0003_ai_spend.sql`). See `.env.example` for the settings. The API
 loads a `.env` file only when `ENV_FILE` names it. Limits: the monthly check
 precedes each call, so one request can overshoot; a timed-out call returns no
-usage and is not counted; the per-user generation lock covers one process.
+usage and is counted only against a request limit; a free provider
+(`AI_FREE_TIER=true`) is priced at 0 and bounded by `AI_MONTHLY_REQUEST_LIMIT`; the per-user generation lock covers one process.
 
 ## Endpoints
 

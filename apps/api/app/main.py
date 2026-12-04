@@ -30,6 +30,7 @@ from ledgerline_analytics.config import ENGINE_VERSION, METHOD_VERSION
 
 from .auth.safety import RedactSecrets
 from .config import settings
+from .narration.status import startup_line
 from .db import SessionLocal
 from .providers import get_provider
 from .repositories import instruments as repo
@@ -42,6 +43,8 @@ VERSION = "0.6.0"
 
 def create_app() -> FastAPI:
     logging.getLogger("uvicorn.access").addFilter(RedactSecrets())
+    # uvicorn's logger, so the line shows without any logging setup.
+    logging.getLogger("uvicorn.error").info(startup_line(settings))
     application = FastAPI(
         title="Ledgerline API",
         version=VERSION,
