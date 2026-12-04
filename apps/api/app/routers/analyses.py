@@ -18,7 +18,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from ledgerline_analytics import AnalysisError, Bar, analyze
-from ledgerline_analytics.config import METHOD_VERSION
+from ledgerline_analytics.config import ENGINE_VERSION, METHOD_VERSION
+from ledgerline_analytics.indicators import ema
 
 from ..cache import TokenBucket
 from ..copilot import answer_analysis_question
@@ -59,6 +60,7 @@ search_bucket = TokenBucket(capacity=60, refill_per_second=1)
 analysis_bucket = TokenBucket(capacity=10, refill_per_second=10 / 60)
 preview_bucket = TokenBucket(capacity=30, refill_per_second=30 / 60)
 copilot_bucket = TokenBucket(capacity=60, refill_per_second=1)
+context_bucket = TokenBucket(capacity=60, refill_per_second=1)
 
 DISCLAIMER = (
     "Demo data, not live market data. This is a research report, not a recommendation, "
@@ -640,6 +642,56 @@ def preview_analysis(
         creditsRequired=DEPTH_COST[chosen_depth],
         disclaimer=DISCLAIMER,
     )
+
+@router.get("/instruments/{symbol}/context")
+def chart_context(
+    symbol: str,
+    account: CurrentAccount = Depends(current_account),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """What the chart page shows, taken from the same engine run a report stores.
+
+    Every timeframe is computed with all windows loaded, so its structure, levels,
+    trend, regime and scenarios match a saved Deep report on the same bars. Nothing
+    is saved or charged, and no model is called.
+    """
+
+    _consume(context_bucket, account, "Too many chart requests. Try again shortly.")
+    frames: dict[str, Any] = {}
+    for timeframe in TIMEFRAMES:
+        try:
+            payload = _run_engine(account, db, symbol.strip().upper(), timeframe, "advanced").payload
+        except (AnalysisError, bars_repo.BarSeriesError) as error:
+            if getattr(error, "code", "") == "instrument_not_found":
+                raise HTTPException(status_code=404, detail={"code": "instrument_not_found", "message": "No supported instrument."}) from None
+            frames[timeframe] = {"status": "unavailable"}
+            continue
+        if payload["status"] != "ok":
+            frames[timeframe] = {"status": "insufficient_history"}
+            continue
+        facts = payload["facts"]
+        closes = [float(bar.c) for bar in _closes(db, symbol, timeframe)]
+        frames[timeframe] = {
+            "status": "ok",
+            **plain_values(
+                {
+                    "facts": facts,
+                    "regime": payload["regime"],
+                    "scenarios": payload["scenarios"],
+                    "evidenceIds": [row["id"] for row in payload["evidence"]],
+                }
+            ),
+            # Aligned with the bars, so the chart draws the averages the text cites.
+            "ema20": [None if value is None else round(value, 4) for value in ema(closes, 20)],
+            "ema50": [None if value is None else round(value, 4) for value in ema(closes, 50)],
+        }
+    return {"symbol": symbol.strip().upper(), "engineVersion": ENGINE_VERSION, "methodVersion": METHOD_VERSION, "frames": frames}
+
+
+def _closes(db: Session, symbol: str, timeframe: str):
+    instrument = instrument_repo.by_symbol(db, symbol)
+    return bars_repo.load(db, instrument.id, timeframe, 300).bars if instrument else ()
+
 
 def _authorize(account: CurrentAccount, timeframe: str, depth: str) -> None:
     if timeframe not in TIMEFRAMES:
