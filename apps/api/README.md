@@ -15,7 +15,7 @@ deterministic sections are unaffected.
 ```bash
 cd apps/api
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.in
+.venv/bin/pip install -r requirements.in -c constraints.txt
 export DATABASE_URL='postgresql+psycopg://postgres@127.0.0.1:55432/ledgerline'
 export SESSION_SECRET="$(openssl rand -hex 32)"
 .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
