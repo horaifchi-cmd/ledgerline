@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from ledgerline_analytics import Bar, analyze
+
+from datetime import datetime, timedelta, timezone
+
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -177,6 +181,37 @@ def test_level_strength_is_bounded_and_source_based() -> None:
 def test_preview_and_stored_engine_share_the_contract() -> None:
     bars = series(300)
     preview = build_preview("MSFT", "1D", "basic", {"1D": bars})
-    assert preview.payload["engineVersion"] == "1.0.0"
+    assert preview.payload["engineVersion"] == "1.0.1"
     assert preview.payload["schemaVersion"] == "1.0"
     assert preview.payload["outputHash"] == preview.output_hash
+
+
+@pytest.mark.parametrize("timeframe", ["1D", "4H", "1H", "30m", "15m"])
+@pytest.mark.parametrize("depth", ["basic", "deep", "advanced"])
+def test_every_citation_points_at_produced_evidence(timeframe: str, depth: str) -> None:
+    frames = {key: _citation_series() for key in ("1D", "4H", "1H", "30m", "15m")}
+    report = analyze("TEST", timeframe, depth, frames).payload
+    produced = {row["id"] for row in report["evidence"]}
+    cited = {eid for row in (*report["sections"], *report["scenarios"]) for eid in row["evidenceIds"]}
+    assert report["scenarios"], "scenarios are what cited the missing volume evidence"
+    assert cited <= produced
+    assert not [row for row in report["evidence"] if row["quality"] == "unknown"]
+    assert f"VOL20-{timeframe}" in report["scenarios"][0]["evidenceIds"]
+
+
+def _citation_series() -> list[Bar]:
+    start = datetime(2026, 1, 2, 14, 30, tzinfo=timezone.utc)
+    bars, close = [], 100.0
+    for i in range(300):
+        open_ = close
+        close = max(1.0, close + (0.32 if i % 7 < 4 else -0.16) + ((i % 5) - 2) * 0.07)
+        bars.append(Bar(t=start + timedelta(days=i), o=open_, h=max(open_, close) + 0.42, l=min(open_, close) - 0.38, c=close, v=1_000_000 + (i % 17) * 75_000))
+    return bars
+
+
+@pytest.mark.parametrize("timeframe", ["1D", "1H"])
+def test_a_single_frame_report_cites_only_what_it_has(timeframe: str) -> None:
+    report = analyze("TEST", timeframe, "basic", {timeframe: _citation_series()}).payload
+    produced = {row["id"] for row in report["evidence"]}
+    cited = {eid for row in (*report["sections"], *report["scenarios"]) for eid in row["evidenceIds"]}
+    assert cited <= produced and "REGIME" not in cited

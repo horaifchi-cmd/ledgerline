@@ -10,7 +10,7 @@ from dataclasses import asdict, dataclass
 from hashlib import sha256
 import json
 
-ENGINE_VERSION = "1.0.0"
+ENGINE_VERSION = "1.0.1"
 METHODOLOGY_VERSION = "1.0"
 REPORT_SCHEMA_VERSION = "1.0"
 

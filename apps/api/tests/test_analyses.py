@@ -26,7 +26,7 @@ def test_generation_is_deterministic_persisted_and_charged_once(client: TestClie
     assert body["status"] == "succeeded"
     assert body["creditsCharged"] == 3
     assert body["idempotentReplay"] is False
-    assert body["engineVersion"] == "1.0.0"
+    assert body["engineVersion"] == "1.0.1"
     assert body["methodVersion"].startswith("1.0+")
     assert len(body["outputHash"]) == 64
     assert body["report"]["facts"]["timeframe"] == "1D"

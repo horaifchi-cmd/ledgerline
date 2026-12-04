@@ -29,9 +29,10 @@ def build_scenarios(
     support_id = str(support["id"])
     resistance_id = str(resistance["id"])
     ema_id = f"EMA20-{timeframe}"
-    volume_id = f"RVOL-{timeframe}"
+    volume_id = f"VOL20-{timeframe}"
     atr_id = f"ATR14-{timeframe}"
-    regime_id = "REGIME"
+    # Cited only when a regime was actually classified.
+    regime_ids = ["REGIME"] if regime.get("status") == "ok" else []
     bias = "constructive" if regime.get("label") == "uptrend" else "cautious" if regime.get("label") == "downtrend" else "neutral"
     s = float(support["price"])
     r = float(resistance["price"])
@@ -46,7 +47,7 @@ def build_scenarios(
             "trigger": f"A close above {r:.2f} on relative volume at or above {volume_threshold:.1f}x.",
             "confirmation": f"The next close holds above {r:.2f} and above the 20-period mean at {e:.2f}.",
             "invalidation": f"A close back below {r:.2f}, or below support at {s:.2f}, whichever comes first.",
-            "evidenceIds": [resistance_id, ema_id, volume_id, regime_id],
+            "evidenceIds": [resistance_id, ema_id, volume_id, *regime_ids],
             "whatWouldChange": f"A close back inside the range below {r:.2f} without a volume expansion.",
         },
         {
@@ -68,7 +69,7 @@ def build_scenarios(
             "trigger": f"Price stays between support at {s:.2f} and resistance at {r:.2f}.",
             "confirmation": "Neither boundary closes with the required ATR separation.",
             "invalidation": f"A close outside {s:.2f} - {r:.2f} by at least 0.25 ATR.",
-            "evidenceIds": [support_id, resistance_id, atr_id, regime_id],
+            "evidenceIds": [support_id, resistance_id, atr_id, *regime_ids],
             "whatWouldChange": f"A confirmed close beyond {s:.2f} or {r:.2f} that holds on the next bar.",
         },
     ]
