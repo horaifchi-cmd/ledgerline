@@ -29,6 +29,21 @@ TIMEFRAME = re.compile(r"\b(1w|1d|4h|1h|30m|15m)\b", re.IGNORECASE)
 TIMEFRAME = re.compile(r"\b(1w|1d|4h|1h|30m|15m)\b", re.IGNORECASE)
 EVIDENCE_ID = re.compile(EVIDENCE_ID_PATTERN)
 
+FIELD_NAME = re.compile(
+    r"\b[a-z]{2,}[A-Z][A-Za-z0-9]*\b|\b[a-z]+_[a-z_]+\b|\batr percentage\b|\bhistogram measure\b"
+)
+UNAVAILABLE = re.compile(
+    r"\b(?:unavailable|not available|unpopulated|not produced|not provided|no data)\b", re.IGNORECASE
+)
+CLAUSE_BREAK = re.compile(r"(?<!\d)\.(?!\d)|;|,?\s+\b(?:while|but|although|whereas|however|yet)\b", re.IGNORECASE)
+METRICS = {
+    "volume": re.compile(r"\bvolume\b", re.IGNORECASE),
+    "RSI": re.compile(r"\bRSI(?:14)?\b|\brelative strength\b", re.IGNORECASE),
+    "ATR": re.compile(r"\bATR(?:14)?\b|\baverage true range\b", re.IGNORECASE),
+    "MACD": re.compile(r"\bMACD\b"),
+}
+INDICATOR_NAME = re.compile(r"\b[A-Za-z]+\d+\b|\bprior \d+\b|\b\d+[- ](?:period|day|bar|session)s?\b", re.IGNORECASE)
+
 TECHNICAL_VOCAB = {
     "API", "ATR", "CEO", "CFO", "CLI", "CSV", "EMA", "ETF", "ETS", "FED", "GDP",
     "HTML", "HTTP", "HTTPS", "IPO", "JSON", "MACD", "NYSE", "OHLC", "PDF", "PPI",
@@ -99,6 +114,7 @@ def validate_narrative(payload: Any, report: dict[str, Any]) -> ValidationResult
     issues.extend(_banned_issues(payload))
     issues.extend(_number_issues(payload, report))
     issues.extend(_consistency_issues(payload, report))
+    issues.extend(_style_issues(payload))
     return ValidationResult(ok=not issues, issues=issues[:20])
 
 def _schema_issues(payload: Any) -> list[ValidationIssue]:
@@ -191,6 +207,43 @@ def _consistency_issues(payload: dict[str, Any], report: dict[str, Any]) -> list
                 )
                 break
     return issues
+
+def _style_issues(payload: dict[str, Any]) -> list[ValidationIssue]:
+    issues: list[ValidationIssue] = []
+    stated: dict[str, str] = {}
+    missing: dict[str, str] = {}
+    for path, text in _texts(payload):
+        if FIELD_NAME.search(text):
+            issues.append(ValidationIssue("field_name_language", path, "Data field names are not trader language."))
+        for clause in CLAUSE_BREAK.split(text):
+            for metric, pattern in METRICS.items():
+                if not pattern.search(clause):
+                    continue
+                if UNAVAILABLE.search(clause):
+                    missing.setdefault(metric, path)
+                elif re.search(r"\d", INDICATOR_NAME.sub(" ", clause)):
+                    stated.setdefault(metric, path)
+    for metric in sorted(stated.keys() & missing.keys()):
+        issues.append(
+            ValidationIssue("contradictory_availability", missing[metric], f"{metric} is given a value and also called unavailable.")
+        )
+    headline = _words(str((payload.get("headline") or {}).get("text", "")))
+    for index, paragraph in enumerate(payload.get("paragraphs") or []):
+        kind, text = paragraph.get("kind"), str(paragraph.get("text", ""))
+        if kind == "risk_notes" and METRICS["volume"].search(text):
+            issues.append(ValidationIssue("volume_outside_volume_section", f"paragraphs.{index}", "Volume statements belong in the volume paragraph."))
+        if kind == "structure" and len(headline) >= 5:
+            for sentence in CLAUSE_BREAK.split(text):
+                words = _words(sentence)
+                if words and len(words & headline) / len(words | headline) >= 0.7:
+                    issues.append(ValidationIssue("headline_repeated", f"paragraphs.{index}", "Structure repeats the headline."))
+                    break
+    return issues
+
+
+def _words(text: str) -> set[str]:
+    return {word for word in re.findall(r"[a-z0-9]+", text.lower()) if len(word) > 2}
+
 
 def _numbers_in(value: Any) -> set[float]:
     found: set[float] = set()

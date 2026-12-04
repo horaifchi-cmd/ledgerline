@@ -157,4 +157,6 @@ def test_prompt_copy_renames_banned_field_names_without_touching_the_report() ->
     report = _report()
     sent = serialize_fact_bundle(report)
     assert "macdSignal" not in sent and "macdAverageLine" in sent
+    assert "histogram" not in sent.lower() and "above its average line" not in sent
+    assert "MACD is below its average line" in sent
     assert report["facts"]["momentum"]["macdSignal"] == 6.0365
