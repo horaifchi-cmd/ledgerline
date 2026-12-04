@@ -37,6 +37,7 @@ def main() -> int:
     apply_sql(ROOT / "migrations" / "0003_ai_spend.sql")
     apply_sql(ROOT / "migrations" / "0004_auth.sql")
     apply_sql(ROOT / "migrations" / "0005_login_codes.sql")
+    apply_sql(ROOT / "migrations" / "0006_account_deletion.sql")
     apply_sql(ROOT / "seeds" / "demo.sql")
     with SessionLocal() as db:
         inserted, updated = seed(db)

@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from ..cache import TokenBucket
+from ..config import settings
 from ..db import get_db
 from ..dependencies import CurrentAccount, current_account
 from ..plans import plan_for
 from ..repositories import analyses as analysis_repo
-from ..repositories import users
-from ..schemas import EntitlementsOut, MeResponse, ProfileOut, ProfilePatch, UsageOut
+from ..repositories import deletion, users
+from ..session import SESSION_COOKIE
+from ..schemas import AccountDeletion, EntitlementsOut, MeResponse, ProfileOut, ProfilePatch, UsageOut
 from ..timeframes import DEPTHS, TIMEFRAMES
 
 router = APIRouter(tags=["account"])
@@ -45,6 +48,22 @@ def _me(account_id: CurrentAccount) -> MeResponse:
         ),
         profile=ProfileOut.from_row(account.profile),
     )
+
+
+@router.delete("/me")
+def delete_me(
+    body: AccountDeletion,
+    account: CurrentAccount = Depends(current_account),
+    db: Session = Depends(get_db),
+) -> JSONResponse:
+    if account.account.auth_provider == "demo":
+        raise HTTPException(status_code=403, detail={"code": "demo_account", "message": "The shared demo account can't be deleted."})
+    if body.confirm.strip().lower() != account.account.email.lower():
+        raise HTTPException(status_code=422, detail={"code": "confirmation_mismatch", "message": "Type your account email exactly to confirm."})
+    deletion.delete_account(db, account.account.user_id)
+    response = JSONResponse({"ok": True})
+    response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="lax", secure=settings.app_url.startswith("https://"))
+    return response
 
 
 @router.get("/me", response_model=MeResponse)

@@ -265,6 +265,15 @@ class LoginToken(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class DeletedAccount(Base):
+    __tablename__ = "deleted_accounts"
+
+    email_hash: Mapped[bytes] = mapped_column(LargeBinary, primary_key=True)
+    month: Mapped[str] = mapped_column(Text)
+    credits_used: Mapped[int] = mapped_column(Integer)
+    deleted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class AuditLog(Base):
     __tablename__ = "audit_logs"
 
@@ -284,6 +293,7 @@ __all__ = [
     "AnalysisSection",
     "AnalysisVersion",
     "AuditLog",
+    "DeletedAccount",
     "Base",
     "Entitlement",
     "Instrument",

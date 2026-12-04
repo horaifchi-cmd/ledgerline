@@ -16,6 +16,7 @@ from ..config import settings
 from ..plans import plan_for
 from ..models import Entitlement, LoginToken, Profile, UsageLedger, User
 from . import users
+from .deletion import carry_over_usage
 
 PER_EMAIL_PER_HOUR = 5
 PER_IP_PER_HOUR = 20
@@ -110,6 +111,7 @@ def sign_in(db: Session, *, email: str, provider: str, google_sub: str | None = 
     if user is not None and (user.deleted_at is not None or user.auth_provider == "demo"):
         raise AccountUnavailable
     now = datetime.now(UTC)
+    created = user is None
     if user is None:
         user = User(id=uuid.uuid4(), email=email, name=name, auth_provider=provider)
         db.add(user)
@@ -128,6 +130,8 @@ def sign_in(db: Session, *, email: str, provider: str, google_sub: str | None = 
     if entitlement is None:
         raise AccountUnavailable
     grant_credits(db, user.id, entitlement.credits_per_period, now)
+    if created:
+        carry_over_usage(db, user.id, email, entitlement.credits_per_period, now)
     plan = entitlement.plan
     db.commit()
     return user, plan

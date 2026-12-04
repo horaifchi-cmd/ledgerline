@@ -249,6 +249,10 @@ export function getChartContext(symbol: string): Promise<ChartContext> {
   return request<ChartContext>(`/v1/instruments/${encodeURIComponent(symbol)}/context`);
 }
 
+export function deleteAccount(confirm: string): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>("/v1/me", { method: "DELETE", body: JSON.stringify({ confirm }) });
+}
+
 export function createAnalysis(input: AnalysisCreate): Promise<AnalysisDetail> {
   return request<AnalysisDetail>("/v1/analyses", {
     method: "POST",

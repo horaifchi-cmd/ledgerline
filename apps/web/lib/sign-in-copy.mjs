@@ -8,12 +8,13 @@ export const ERRORS = {
   google_unavailable: "Google sign-in isn't set up yet. Use your email instead.",
   email_failed: "We couldn't send the email just now. Please try again.",
   invalid_email: "Enter a valid email address.",
+  account_deleted: "Your account and its data have been deleted.",
   demo_failed: "The demo couldn't open. Please try again.",
   unavailable: "Sign-in is unavailable for a moment. Please try again.",
 };
 
 /** Codes that describe how the site is set up, not something that went wrong. */
-export const NOTICES = new Set(["google_unavailable"]);
+export const NOTICES = new Set(["google_unavailable", "account_deleted"]);
 
 export function errorMessage(code) {
   if (!code) return null;

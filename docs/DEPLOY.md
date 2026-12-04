@@ -88,7 +88,8 @@ Roll back from Render's dashboard; migrations only move forward.
 | Errors return no stack traces | framework default; check logs after launch |
 | HTTPS with HSTS header | header set; TLS by Render |
 | Database backups | manual, see below |
-| Legal review, contact address, account deletion tool | **open** |
+| Account deletion in Settings | tested |
+| Legal review; `LEGAL_CONTACT_EMAIL` set | **open** |
 
 ## Backups
 

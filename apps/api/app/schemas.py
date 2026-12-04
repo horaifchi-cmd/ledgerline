@@ -80,6 +80,10 @@ class EntitlementsOut(BaseModel):
     export: bool
 
 
+class AccountDeletion(BaseModel):
+    confirm: str = Field(max_length=254)
+
+
 class ProfileOut(BaseModel):
     timezone: str
     defaultTimeframe: str
