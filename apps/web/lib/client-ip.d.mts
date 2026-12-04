@@ -1,1 +1,1 @@
-export function clientIpHeaders(forwardedFor: string | null, secret?: string): Record<string, string>;
+export function clientIpHeaders(forwardedFor: string | null, secret?: string, hops?: string): Record<string, string>;

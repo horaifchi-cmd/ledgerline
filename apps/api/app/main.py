@@ -30,6 +30,7 @@ from ledgerline_analytics.config import ENGINE_VERSION, METHOD_VERSION
 
 from .auth.safety import RedactSecrets
 from .config import settings
+from .production import problems
 from .narration.status import startup_line
 from .db import SessionLocal
 from .providers import get_provider
@@ -45,7 +46,12 @@ def create_app() -> FastAPI:
     logging.getLogger("uvicorn.access").addFilter(RedactSecrets())
     # uvicorn's logger, so the line shows without any logging setup.
     logging.getLogger("uvicorn.error").info(startup_line(settings))
+    unsafe = problems(settings)
+    if unsafe:
+        raise RuntimeError("Refusing to start: " + "; ".join(unsafe))
     application = FastAPI(
+        # The interactive documentation is a local development aid.
+        openapi_url="/openapi.json" if settings.is_local else None,
         title="Ledgerline API",
         version=VERSION,
         description=(
@@ -53,7 +59,7 @@ def create_app() -> FastAPI:
             "the Ledgerline research workspace. No execution path, no licensed "
             "market data, no price history."
         ),
-        docs_url="/docs",
+        docs_url="/docs" if settings.is_local else None,
         redoc_url=None,
     )
 
@@ -96,6 +102,12 @@ def create_app() -> FastAPI:
     api.include_router(account.router)
     api.include_router(watchlist.router)
     api.include_router(analyses.router)
+
+    @api.get("/live")
+    def live() -> dict:
+        """Is the process up? Touches nothing else."""
+
+        return {"status": "ok"}
 
     @api.get("/health")
     def health() -> dict:

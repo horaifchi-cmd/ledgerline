@@ -1,0 +1,26 @@
+name: Uptime
+
+# Once a day on purpose: frequent pings would keep two free services and the
+# database awake and use up their monthly hours. Set the repository variables
+# PRODUCTION_WEB_URL and PRODUCTION_API_URL to turn it on.
+on:
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    if: ${{ vars.PRODUCTION_WEB_URL != '' && vars.PRODUCTION_API_URL != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/smoke.mjs "$WEB" "$API"
+        env:
+          WEB: ${{ vars.PRODUCTION_WEB_URL }}
+          API: ${{ vars.PRODUCTION_API_URL }}

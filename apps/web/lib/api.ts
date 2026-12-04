@@ -26,8 +26,10 @@ import type {
 
 import type { ChartContext } from "./chart-facts.mjs";
 
+import { apiTimeout } from "./api-timeout.mjs";
+
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:8000";
-const TIMEOUT_MS = 6_000;
+const TIMEOUT_MS = apiTimeout(6_000);
 // Generating a report may wait on up to three model calls, which the API keeps
 // within 225 seconds. Giving up early would hide a run the API still completes and charges.
 const GENERATION_TIMEOUT_MS = 240_000;
