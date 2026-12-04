@@ -35,6 +35,7 @@ from .narration.status import startup_line
 from .db import SessionLocal
 from .providers import get_provider
 from .repositories import instruments as repo
+from .repositories import users
 from .routers import account, analyses, auth, instruments, meta, watchlist
 
 logger = logging.getLogger("ledgerline.api")
@@ -81,6 +82,11 @@ def create_app() -> FastAPI:
         response.headers["referrer-policy"] = "no-referrer"
         response.headers["cache-control"] = "no-store"
         return response
+
+    # An account deleted while one of its requests was waiting its turn.
+    @application.exception_handler(users.NotFound)
+    async def account_gone(request: Request, exc: users.NotFound):
+        return JSONResponse(status_code=401, content={"detail": {"code": "unauthorized", "message": "This session is no longer valid."}})
 
     @application.exception_handler(SQLAlchemyError)
     async def database_error(request: Request, exc: SQLAlchemyError):
