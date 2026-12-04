@@ -8,8 +8,10 @@ future source field cannot escape its data boundary.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
+from ledgerline_analytics.config import TIMEFRAMES
 from ledgerline_analytics.hashing import canonical_json
 
 from .schema import NARRATIVE_PROMPT_VERSION
@@ -38,7 +40,7 @@ An automatic checker rejects the whole note if any rule below is broken:
 - Never write these words, even inside an indicator name or a negation: will, signal, signals, buy, sell, target, targets, probability, likely, probably, confidence, forecast, recommend, recommendation, guarantee, overweight, underweight, order placement, position sizing, risk-free. For the second MACD line write "MACD average line".
 - Copy numbers as they appear in the bundle. Do not convert, subtract, or count anything into a new number.
 - Write numbers as digits, never as words: "-3", "21 bars". Prices take two decimals. Large figures stay compact, as in "248M". Write a change as in the bundle: "up 1.35%" or "down 0.38%".
-- Short, plain trader sentences of at most 25 words each. Never write "with a ... label", "classified as" or "measured against". Say "RSI is 47.8, neutral."
+- Short, plain trader sentences of at most 25 words each. Never write "with a ... label", "classified as" or "measured against". Say "RSI is 47.8, neutral." and "The structure is an expanding range." The word label must not appear.
 - Write for a trader, in plain words. Never use data field names or phrases such as "atr percentage" or "histogram measure". Describe MACD with the macdPosition sentence.
 - Every statement about volume goes in the paragraph of kind volume, never in risk_notes.
 - Never call a metric unavailable if the bundle gives a value for it.
@@ -70,8 +72,32 @@ def build_fact_bundle(report: dict[str, Any]) -> dict[str, Any]:
         "evidence": report.get("evidence"),
         "limitations": report.get("limitations"),
     }
-    return _for_readers(bundle)
+    # Material about analyses or timeframes this report does not have only invites
+    # the model to name them.
+    for key in ("regime", "alignment"):
+        if (bundle.get(key) or {}).get("status") != "ok":
+            bundle.pop(key, None)
+    present = {str(key).upper() for key in (report.get("frames") or {})} or {str(report.get("timeframe") or "").upper()}
+    absent = [name for name in TIMEFRAMES if name.upper() not in present]
+    return _without(_for_readers(bundle), absent)
 
+
+_ID_KEYS = {"id", "evidenceIds", "inputHash", "methodVersion", "engineVersion", "schemaVersion", "source", "observedAt", "dataAsOf", "asOf"}
+
+
+def _without(value: Any, absent: list[str]) -> Any:
+    """Drop mentions of absent timeframes and tidy machine-style strings."""
+
+    if isinstance(value, dict):
+        return {key: item if key in _ID_KEYS else _without(item, absent) for key, item in value.items()}
+    if isinstance(value, list):
+        kept = [_without(item, absent) for item in value]
+        return [item for item in kept if item is not None]
+    if isinstance(value, str):
+        if any(re.search(rf"(?<![\w.]){name}\b", value) for name in absent):
+            return None
+        return value.replace("_", " ").replace("classified as", "").replace("  ", " ")
+    return value
 
 # The model echoes what it reads, so its copy of the facts is written for readers:
 # plain names, two decimals, and MACD described in words. The stored report and
@@ -79,6 +105,7 @@ def build_fact_bundle(report: dict[str, Any]) -> dict[str, Any]:
 _PLAIN_NAMES = {
     "macdSignal": "macdAverageLine",
     "signal": "averageLine",
+    "label": "reading",
     "atrPct": "typicalRangeAsPercentOfPrice",
     "distancePct": "percentDistance",
     "positionPct": "percentPositionInRange",

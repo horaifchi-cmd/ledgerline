@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 NARRATIVE_SCHEMA_VERSION = "1.0"
-NARRATIVE_PROMPT_VERSION = "m5-narrative-1.5"
+NARRATIVE_PROMPT_VERSION = "m5-narrative-1.6"
 
 PARAGRAPH_KINDS = (
     "summary",

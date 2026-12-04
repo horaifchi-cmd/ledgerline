@@ -119,3 +119,18 @@ def test_stored_note_is_rounded_and_the_report_keeps_exact_values() -> None:
     assert "3.40 on" in result.narrative["paragraphs"][-1]["text"]
     assert report["facts"]["momentum"]["macd"] == 3.4024
     assert "3.4024" not in serialize_fact_bundle(report)
+
+
+def test_a_compact_figure_is_not_mistaken_for_a_timeframe() -> None:
+    assert "unknown_timeframe" not in _codes(_with("volume", "Median volume is 15M on the stored bars."))
+    assert "unknown_timeframe" in _codes(_with("volume", "The 15m view is the comparison here."))
+
+
+def test_the_model_is_not_told_about_what_a_basic_report_lacks() -> None:
+    from app.tools.measure_narration import demo_report
+
+    sent = serialize_fact_bundle(demo_report("AAPL", "basic"))
+    assert '"4H"' not in sent and "4H" not in sent and "1H" not in sent
+    assert '"label"' not in sent and "aligned_" not in sent
+    deep = serialize_fact_bundle(demo_report("AAPL", "deep"))
+    assert "4H" in deep and '"regime"' in deep

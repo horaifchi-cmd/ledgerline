@@ -46,6 +46,7 @@ METRICS = {
 INDICATOR_NAME = re.compile(r"\b[A-Za-z]+\d+\b|\bprior \d+\b|\b\d+[- ](?:period|day|bar|session)s?\b", re.IGNORECASE)
 
 COMPACT_SUFFIX = re.compile(r"([KMBT])(?![A-Za-z0-9])")
+COMPACT_FIGURE = re.compile(r"(?<![\w])\d+(?:\.\d+)?[KMBT](?![A-Za-z0-9])")
 STIFF_PHRASE = re.compile(r"\bwith an? [\w-]+ label\b|\bclassified as\b|\bmeasured against\b", re.IGNORECASE)
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 # The prompt asks for 25; the checker allows a little slack.
@@ -243,7 +244,8 @@ def _consistency_issues(payload: dict[str, Any], report: dict[str, Any]) -> list
     if not frames:
         frames = {str(report.get("timeframe") or "").upper()}
     for path, text in _texts(payload):
-        for token in TIMEFRAME.findall(text):
+        # 30M is a figure (thirty million, checked above), not the 30m timeframe.
+        for token in TIMEFRAME.findall(COMPACT_FIGURE.sub(" ", text)):
             if token.upper() not in frames:
                 issues.append(
                     ValidationIssue("unknown_timeframe", path, f"Timeframe {token!r} is not in the frozen bundle.")
