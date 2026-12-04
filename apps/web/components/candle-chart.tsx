@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { formatPrice } from "@/lib/format";
 import type { Bar, Level } from "@/lib/analysis";
 import { COPY } from "@/lib/copy";
+import { COMPACT_WIDTH } from "@/lib/chart-window.mjs";
 
-const W = 760;
-const H = 360;
+const WIDE = { width: 760, height: 360 };
+const COMPACT_HEIGHT = 330;
 const PAD = { top: 14, right: 62, bottom: 26, left: 8 };
 const VOLUME_H = 52;
 const BODY = 6;
@@ -19,6 +20,8 @@ const stamp = new Intl.DateTimeFormat("en-US", {
   hour: "2-digit",
   minute: "2-digit",
 });
+
+const shortDay = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" });
 
 export function CandleChart({
   bars,
@@ -32,6 +35,24 @@ export function CandleChart({
   totalBars?: number;
 }) {
   const [cursor, setCursor] = useState<number | null>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  // On a narrow screen, draw at the real width instead of shrinking a wide
+  // drawing, so labels keep their size.
+  const [narrow, setNarrow] = useState<number | null>(null);
+  useEffect(() => {
+    const node = frame.current;
+    if (!node) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const width = Math.floor(entry.contentRect.width);
+      setNarrow(width > 0 && width < COMPACT_WIDTH ? Math.max(280, width) : null);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  const W = narrow ?? WIDE.width;
+  const H = narrow ? COMPACT_HEIGHT : WIDE.height;
+  const textSize = narrow ? 10.5 : 9;
+  const ticks = narrow ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1];
   if (bars.length === 0) {
     return (
       <p className="chart-empty" role="status">
@@ -111,7 +132,7 @@ export function CandleChart({
   };
 
   return (
-    <div className="chart-canvas">
+    <div className="chart-canvas" ref={frame}>
       <div className="chart-readout mono">
         <span>{stamp.format(new Date(shown.t))}</span>
         <span>O {formatPrice(shown.o)}</span>
@@ -143,7 +164,7 @@ export function CandleChart({
               x={W - PAD.right + 8}
               y={y(value) + 3.5}
               fill="#7D8A9B"
-              fontSize={9}
+              fontSize={textSize}
               fontFamily="var(--font-mono)"
             >
               {value.toFixed(2)}
@@ -166,15 +187,6 @@ export function CandleChart({
                 strokeDasharray="5 4"
                 opacity={0.65}
               />
-              <text
-                x={PAD.left + 3}
-                y={y(level.price) - 3}
-                fill={resistance ? "#E0B07A" : "#7FCFB0"}
-                fontSize={8.5}
-                fontFamily="var(--font-mono)"
-              >
-                {(resistance ? "R " : "S ") + formatPrice(level.price)}
-              </text>
             </g>
           );
         })}
@@ -223,6 +235,28 @@ export function CandleChart({
           );
         })}
 
+        {/* Labels are drawn over the candles so they stay readable. */}
+        {levels.map((level) => {
+          if (level.price < low || level.price > high) return null;
+          const resistance = level.role === "Resistance";
+          return (
+            <g key={`label-${level.id}`} pointerEvents="none">
+              <text
+                paintOrder="stroke"
+                stroke="#0B1017"
+                strokeWidth={3}
+                x={PAD.left + 3}
+                y={y(level.price) - 3}
+                fill={resistance ? "#E0B07A" : "#7FCFB0"}
+                fontSize={8.5}
+                fontFamily="var(--font-mono)"
+              >
+                {(resistance ? "R " : "S ") + formatPrice(level.price)}
+              </text>
+            </g>
+          );
+        })}
+
         <line
           x1={PAD.left}
           x2={W - PAD.right}
@@ -238,7 +272,7 @@ export function CandleChart({
           x={W - PAD.right + 31}
           y={y(last.c) + 3.5}
           fill="#0B1017"
-          fontSize={9}
+          fontSize={textSize}
           fontWeight={600}
           textAnchor="middle"
           fontFamily="var(--font-mono)"
@@ -280,7 +314,7 @@ export function CandleChart({
           </g>
         ) : null}
 
-        {[0, 0.25, 0.5, 0.75, 1].map((fraction) => {
+        {ticks.map((fraction) => {
           const index = Math.round((bars.length - 1) * fraction);
           return (
             <text
@@ -288,11 +322,11 @@ export function CandleChart({
               x={x(index)}
               y={H - 6}
               fill="#7D8A9B"
-              fontSize={9}
+              fontSize={textSize}
               fontFamily="var(--font-mono)"
               textAnchor={fraction === 0 ? "start" : fraction === 1 ? "end" : "middle"}
             >
-              {stamp.format(new Date(bars[index].t))}
+              {(narrow ? shortDay : stamp).format(new Date(bars[index].t))}
             </text>
           );
         })}
@@ -304,7 +338,7 @@ export function CandleChart({
 export function ChartLegend() {
   return (
     <span
-      className="mono"
+      className="mono chart-legend"
       style={{
         fontSize: 9,
         letterSpacing: "0.06em",

@@ -25,6 +25,7 @@ from ..copilot import answer_analysis_question
 from ..db import get_db
 from ..dependencies import CurrentAccount, current_account
 from ..models import Analysis
+from ..plans import plan_for
 from ..narration import generate_narrative
 from ..readers import plain, plain_values
 from ..repositories import analyses as analysis_repo
@@ -282,10 +283,25 @@ def ask_copilot(
     report = stored.version.report or {}
     if not report.get("sections"):
         raise HTTPException(status_code=409, detail={"code": "report_unavailable", "message": "That report has no findings to answer from."})
-    try:
-        answer = answer_analysis_question(report, body.question)
-    except ValueError:
-        raise HTTPException(status_code=422, detail={"code": "question_invalid", "message": "Ask a plain-text question about this stored analysis."}) from None
+    user_id = account.account.user_id
+    plan = plan_for(account.account.entitlement.plan)
+    # Count and record under the same lock, so parallel questions cannot slip past.
+    with analysis_repo.generation_lock(user_id):
+        if analysis_repo.copilot_used(db, user_id) >= plan.copilot_messages:
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "code": "copilot_limit",
+                    "message": f"You've used all {plan.copilot_messages} questions this month on the {plan.name} plan.",
+                },
+            )
+        try:
+            answer = answer_analysis_question(report, body.question)
+        except ValueError:
+            raise HTTPException(status_code=422, detail={"code": "question_invalid", "message": "Ask a plain-text question about this stored analysis."}) from None
+        # A refusal or an error costs nothing.
+        if answer["intent"] != "out_of_scope":
+            analysis_repo.record_copilot_question(db, user_id, stored.analysis.id)
     return CopilotAnswerOut(analysisId=str(stored.analysis.id), **answer)
 
 
@@ -631,12 +647,19 @@ def _authorize(account: CurrentAccount, timeframe: str, depth: str) -> None:
     if depth not in DEPTH_COST:
         raise HTTPException(status_code=422, detail={"code": "unsupported_depth", "message": "Choose a supported depth."})
     entitlements = account.account.entitlement
-    if entitlements.plan == "free" and timeframe != "1D":
-        raise HTTPException(status_code=403, detail={"code": "timeframe_not_entitled", "message": "The free plan supports only the 1D timeframe."})
+    plan = plan_for(entitlements.plan)
+    if timeframe not in plan.timeframes:
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "timeframe_not_entitled", "message": f"The {plan.name} plan covers {', '.join(plan.timeframes)} reports."},
+        )
     if depth == "advanced" and not bool(entitlements.features.get("advancedDepth")):
-        raise HTTPException(status_code=403, detail={"code": "depth_not_entitled", "message": "Advanced depth requires an Elite entitlement."})
-    if entitlements.plan == "free" and depth != "basic":
-        raise HTTPException(status_code=403, detail={"code": "depth_not_entitled", "message": "The free plan supports only basic depth."})
+        raise HTTPException(status_code=403, detail={"code": "depth_not_entitled", "message": "Advanced depth requires an Elite plan."})
+    if depth not in plan.depths:
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "depth_not_entitled", "message": f"That depth isn't part of the {plan.name} plan."},
+        )
 
 def _run_engine(account: CurrentAccount, db: Session, symbol: str, timeframe: str, depth: str):
     if depth == "basic":

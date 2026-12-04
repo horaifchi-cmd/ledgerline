@@ -85,7 +85,7 @@ export default async function HistoryPage({
     <>
       <div className="page-head archive-head">
         <div className="grow">
-          <Eyebrow>Archive · {me.entitlements.historyMonths}-month retention</Eyebrow>
+          <Eyebrow>Archive · last {me.entitlements.historyDays} days</Eyebrow>
           <h1 className="display">
             The research <em>record.</em>
           </h1>

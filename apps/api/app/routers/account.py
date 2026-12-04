@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session
 from ..cache import TokenBucket
 from ..db import get_db
 from ..dependencies import CurrentAccount, current_account
+from ..plans import plan_for
+from ..repositories import analyses as analysis_repo
 from ..repositories import users
 from ..schemas import EntitlementsOut, MeResponse, ProfileOut, ProfilePatch, UsageOut
 from ..timeframes import DEPTHS, TIMEFRAMES
@@ -34,8 +36,10 @@ def _me(account_id: CurrentAccount) -> MeResponse:
             creditsPerPeriod=entitlement.credits_per_period,
             maxWatchlist=entitlement.max_watchlist,
             historyMonths=entitlement.history_months,
-            timeframes=[tf for tf in TIMEFRAMES],
-            depths=list(DEPTHS),
+            timeframes=list(plan_for(entitlement.plan).timeframes),
+            depths=list(plan_for(entitlement.plan).depths),
+            historyDays=plan_for(entitlement.plan).history_days,
+            copilotMessages=plan_for(entitlement.plan).copilot_messages,
             advancedDepth=bool(features.get("advancedDepth", False)),
             export=bool(features.get("export", False)),
         ),
@@ -53,7 +57,10 @@ def usage(
     account: CurrentAccount = Depends(current_account),
     db: Session = Depends(get_db),
 ) -> UsageOut:
-    return UsageOut.model_validate(users.usage_summary(db, account.account))
+    summary = users.usage_summary(db, account.account)
+    summary["copilotUsed"] = analysis_repo.copilot_used(db, account.account.user_id)
+    summary["copilotLimit"] = plan_for(account.account.entitlement.plan).copilot_messages
+    return UsageOut.model_validate(summary)
 
 
 @router.get("/profile", response_model=ProfileOut)

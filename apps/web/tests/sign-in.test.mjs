@@ -42,8 +42,8 @@ test("next stays on this site", () => {
 });
 
 test("only the sign-in surface is public", () => {
-  for (const path of ["/sign-in", "/sign-up", "/terms", "/privacy", "/v1/auth/google/callback"]) assert.ok(isPublicPath(path), path);
-  for (const path of ["/", "/settings", "/analyses", "/sign-in-x", "/v1/me"]) assert.ok(!isPublicPath(path), path);
+  for (const path of ["/sign-in", "/sign-up", "/terms", "/privacy", "/v1/auth/google/callback", "/tools/risk-calculator", "/tools/risk-calculator/opengraph-image"]) assert.ok(isPublicPath(path), path);
+  for (const path of ["/", "/settings", "/analyses", "/sign-in-x", "/v1/me", "/tools", "/tools/risk-calculator-x"]) assert.ok(!isPublicPath(path), path);
 });
 
 test("with Google set up, the page offers it and an email code", () => {

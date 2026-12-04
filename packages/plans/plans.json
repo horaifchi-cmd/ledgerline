@@ -1,0 +1,20 @@
+{
+  "free": {
+    "name": "Free", "monthlyUsd": 0, "annualMonthlyUsd": null,
+    "credits": 5, "watchlist": 10, "historyDays": 30,
+    "timeframes": ["1D"], "depths": ["basic", "deep"],
+    "aiNote": true, "copilotMessages": 3, "export": false, "advancedDepth": false
+  },
+  "pro": {
+    "name": "Pro", "monthlyUsd": 29, "annualMonthlyUsd": 24,
+    "credits": 60, "watchlist": 100, "historyDays": 730,
+    "timeframes": ["1D", "4H", "1H", "30m", "15m"], "depths": ["basic", "deep", "advanced"],
+    "aiNote": true, "copilotMessages": 30, "export": true, "advancedDepth": false
+  },
+  "elite": {
+    "name": "Elite", "monthlyUsd": 79, "annualMonthlyUsd": 65,
+    "credits": 200, "watchlist": 500, "historyDays": 1095,
+    "timeframes": ["1D", "4H", "1H", "30m", "15m"], "depths": ["basic", "deep", "advanced"],
+    "aiNote": true, "copilotMessages": 150, "export": true, "advancedDepth": true
+  }
+}

@@ -16,4 +16,6 @@ export const BANNED_TERMS = [
   /no model provider is configured/i,
   /intentionally not exposed/i,
   /server bars/i,
+  /draft contract/i,
+  /rubric/i,
 ];

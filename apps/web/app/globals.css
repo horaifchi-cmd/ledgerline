@@ -978,3 +978,54 @@ h2.section-title { font-family: var(--font-serif); font-weight: 400; font-size: 
   .generate-submit { flex: 1 1 100%; }
   .generate-form .generate-note { flex-basis: 100%; text-align: center; }
 }
+
+/* Regime checks: a mark for each, passed or failed. */
+.check-list .mark { width: 12px; text-align: center; font-weight: 600; }
+.check-list li.pass .mark { color: var(--positive); }
+.check-list li.fail .mark { color: var(--negative); }
+
+/* Public risk calculator, mobile first. */
+.calc-page { max-width: 1040px; margin: 0 auto; padding: 20px 16px 40px; }
+.calc-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 28px; }
+.calc-page .sub { margin-bottom: 22px; }
+.calc-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+.calc-card { display: flex; flex-direction: column; gap: 14px; padding: 18px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); min-width: 0; }
+.calc-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.calc-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.calc-field label { font-family: var(--font-mono); font-size: 9px; letter-spacing: .11em; text-transform: uppercase; color: var(--mute); }
+.calc-field input { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); font-size: 16px; }
+.calc-field input[aria-invalid="true"] { border-color: var(--negative-solid); }
+.calc-error { margin: 0; font-size: 11.5px; color: var(--negative); }
+.calc-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.calc-toggle button { min-height: 40px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: transparent; color: var(--mute); cursor: pointer; }
+.calc-toggle button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-wash); color: var(--ink); }
+.calc-field input:focus-visible, .calc-toggle button:focus-visible, .calc-cta:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.calc-result h2 { margin: 0; font-family: var(--font-serif); font-weight: 400; font-size: 24px; }
+.calc-shares { margin: 0; font-size: 16px; color: var(--mute); }
+.calc-shares .num { font-family: var(--font-serif); font-size: 56px; line-height: 1; color: var(--ink); margin-right: 8px; }
+.calc-result dl { margin: 0; }
+.calc-result dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+.calc-result dt { color: var(--mute); }
+.calc-result dd { margin: 0; }
+.calc-warning { margin: 0; padding: 10px 12px; border: 1px solid var(--warning); border-radius: var(--radius-sm); color: var(--warning-ink); font-size: 12.5px; }
+.calc-empty { margin: 0; color: var(--mute); font-size: 13px; }
+.calc-cta { justify-content: center; text-align: center; height: auto; min-height: 46px; padding: 10px 16px; white-space: normal; }
+.calc-source { display: block; margin: 0; font-size: 10.5px; color: var(--faint); }
+.calc-atr { display: flex; flex-direction: column; gap: 10px; font-size: 12.5px; color: var(--ink-secondary); }
+.calc-atr p { margin: 0; }
+.calc-atr a { color: var(--accent-ink); text-decoration: underline; }
+.calc-presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.calc-footer { margin-top: 28px; font-size: 11.5px; color: var(--faint); text-align: center; }
+.calc-footer a { color: var(--mute); text-decoration: underline; }
+@media (min-width: 860px) { .calc-grid { grid-template-columns: 1.1fr .9fr; align-items: start; } .calc-result { position: sticky; top: 20px; } }
+
+/* Chart on a phone: header wraps, the legend takes its own row. */
+@media (max-width: 600px) {
+  .chart-card .card-head { flex-wrap: wrap; row-gap: 8px; }
+  .chart-card .card-head h2 { flex-basis: 100%; }
+  .chart-card .card-head .grow { display: none; }
+  .chart-card .chart-legend { flex-basis: 100%; row-gap: 6px; }
+  .chart-card .chart-canvas svg { display: block; width: 100%; height: auto; }
+}
+.calc-presets .chip { min-height: 36px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: transparent; color: var(--ink); font-size: 12px; cursor: pointer; }
+.calc-presets .chip:hover, .calc-presets .chip:focus-visible { border-color: var(--accent); background: var(--accent-wash); }

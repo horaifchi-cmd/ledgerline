@@ -110,7 +110,6 @@ def test_missing_idempotency_key_is_refused(client: TestClient) -> None:
 def test_free_plan_cannot_run_paid_timeframes_depths_or_advanced(client: TestClient) -> None:
     signed_in(client, USER_B, "b@test.ledgerline.local", plan="free")
     assert _run(client, key="free-4h", timeframe="4H", depth="basic").status_code == 403
-    assert _run(client, key="free-deep", timeframe="1D", depth="deep").status_code == 403
     assert _run(client, key="free-adv", timeframe="1D", depth="advanced").status_code == 403
     allowed = _run(client, key="free-ok", timeframe="1D", depth="basic")
     assert allowed.status_code == 201, allowed.text

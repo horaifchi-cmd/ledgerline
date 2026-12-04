@@ -24,19 +24,26 @@ messages. A copilot message never costs a credit if it returns an error.
 
 ## 2. Plans
 
+Limits live in `packages/plans/plans.json`, read by both the API and the web app.
+
 | | Free | Pro | Elite |
 | --- | --- | --- | --- |
 | Monthly price | $0 | $29 | $79 |
 | Annual price (per month) | - | $24 | $65 |
 | Monthly credits | 5 | 60 | 200 |
+| AI summary | yes | yes | yes |
 | Watchlist size | 10 | 100 | 500 |
-| Saved analyses | 20 | unlimited | unlimited |
-| History retention | 30 days | 24 months | 36 months |
+| History window | 30 days | 24 months | 36 months |
 | Timeframes | 1D | 5 | 5 |
-| Deep / Advanced depth | no / no | yes / no | yes / yes |
-| Copilot | no | 30 messages | 150 messages |
+| Depths | Basic, Deep | Basic, Deep | Basic, Deep, Advanced |
+| Copilot questions / month | 3 | 30 | 150 |
 | Export (Markdown) | no | yes | yes |
 | Support | docs | email | email, priority |
+
+A Basic report uses 1 credit and a Deep report 3, so "5 free reports" holds only
+for Basic ones. Reports older than the history window (by last change) are hidden,
+not deleted, and return on upgrade. A refused copilot question costs nothing. A
+saved-analysis cap is not enforced. Prices are not yet offered for sale.
 
 Annual plans include two bonus months, granted as credits at renewal, not as
 a discounted first invoice.

@@ -15,6 +15,7 @@ import type {
   Timeframe,
   AnalysisCreate,
   AnalysisDetail,
+  AnalysisPreview,
   AnalysisHistory,
   AnalysisHistoryQuery,
   AnalysisNote,
@@ -233,6 +234,12 @@ export const getAnalysis = cache(
     request<AnalysisDetail>(`/v1/analyses/${encodeURIComponent(analysisId)}`),
 );
 
+/** A report preview: computed, not saved, and free of charge. */
+export function getAnalysisPreview(symbol: string, timeframe: Timeframe, depth: "basic"): Promise<AnalysisPreview> {
+  const params = new URLSearchParams({ timeframe, depth });
+  return request<AnalysisPreview>(`/v1/analysis/${encodeURIComponent(symbol)}?${params.toString()}`);
+}
+
 export function createAnalysis(input: AnalysisCreate): Promise<AnalysisDetail> {
   return request<AnalysisDetail>("/v1/analyses", {
     method: "POST",
@@ -311,6 +318,8 @@ export function userMessage(error: unknown): string {
     return "That report has no findings to answer from.";
   case "idempotency_key_required":
       return "The run request was missing its retry key. Nothing changed.";
+    case "copilot_limit":
+      return error.message;
     case "timeframe_not_entitled":
       return "That timeframe is not included in your current plan.";
     case "depth_not_entitled":

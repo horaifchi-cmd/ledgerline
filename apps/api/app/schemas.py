@@ -72,6 +72,8 @@ class EntitlementsOut(BaseModel):
     creditsPerPeriod: int
     maxWatchlist: int
     historyMonths: int
+    historyDays: int = 30
+    copilotMessages: int = 0
     timeframes: list[str]
     depths: list[str]
     advancedDepth: bool
@@ -109,6 +111,8 @@ class UsageOut(BaseModel):
     creditsTotal: int
     creditsUsed: int
     creditsRemaining: int
+    copilotUsed: int = 0
+    copilotLimit: int = 0
     analysesThisMonth: int
     resetAt: datetime
 
