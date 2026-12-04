@@ -35,7 +35,11 @@ This is research, not investment advice. The model may not add a scenario or an 
 
 An automatic checker rejects the whole note if any rule below is broken:
 - Never write these words, even inside an indicator name or a negation: will, signal, signals, buy, sell, target, targets, probability, likely, probably, confidence, forecast, recommend, recommendation, guarantee, overweight, underweight, order placement, position sizing, risk-free. For the second MACD line write "MACD average line".
-- Copy numbers exactly as they appear in the bundle. Do not round, convert, subtract, or count anything into a new number.
+- Copy numbers as they appear in the bundle, with at most two decimals for prices and percentages. Do not convert, subtract, or count anything into a new number.
+- Write for a trader, in plain words. Never use data field names or phrases such as "atr percentage" or "histogram measure". Describe MACD with the macdPosition sentence.
+- Every statement about volume goes in the paragraph of kind volume, never in risk_notes.
+- Never call a metric unavailable if the bundle gives a value for it.
+- The structure paragraph must add detail, not restate the headline.
 - Write indicator names without a space before the period, for example EMA20, RSI14, ATR14.
 - The only capitalised abbreviations allowed are the instrument's ticker and standard terms such as ATR, EMA, SMA, RSI, MACD, ETF, USD and UTC.
 - Name only timeframes that appear in the bundle.
@@ -63,20 +67,44 @@ def build_fact_bundle(report: dict[str, Any]) -> dict[str, Any]:
         "evidence": report.get("evidence"),
         "limitations": report.get("limitations"),
     }
-    return _neutral_names(bundle)
+    return _for_readers(bundle)
 
 
-# Models echo field names. These ones contain a word the validator bans, so the
-# copy sent to the model renames them. The stored report is unchanged.
-_RENAMED_FIELDS = {"macdSignal": "macdAverageLine"}
+# The model echoes what it reads, so its copy of the facts is written for readers:
+# plain names, two decimals, and MACD described in words. The stored report and
+# its evidence index keep the exact values.
+_PLAIN_NAMES = {
+    "macdSignal": "macdAverageLine",
+    "signal": "averageLine",
+    "atrPct": "typicalRangeAsPercentOfPrice",
+    "changePct": "percentChange",
+    "distancePct": "percentDistance",
+    "positionPct": "percentPositionInRange",
+}
+_HIDDEN = {"macdHistogram", "histogramAtr"}
 
 
-def _neutral_names(value: Any) -> Any:
+def _macd_position(histogram_atr: Any) -> str | None:
+    if not isinstance(histogram_atr, (int, float)):
+        return None
+    side = "above" if histogram_atr > 0 else "below" if histogram_atr < 0 else "level with"
+    degree = "slightly " if 0 < abs(histogram_atr) < 0.25 else ""
+    return f"MACD is {degree}{side} its average line"
+
+
+def _for_readers(value: Any) -> Any:
     if isinstance(value, dict):
-        return {_RENAMED_FIELDS.get(key, key): _neutral_names(item) for key, item in value.items()}
+        out = {_PLAIN_NAMES.get(key, key): _for_readers(item) for key, item in value.items() if key not in _HIDDEN}
+        position = _macd_position(value.get("histogramAtr"))
+        if position:
+            out["macdPosition"] = position
+        return out
     if isinstance(value, (list, tuple)):
-        return [_neutral_names(item) for item in value]
+        return [_for_readers(item) for item in value]
+    if isinstance(value, float):
+        return round(value, 2)
     return value
+
 
 def serialize_fact_bundle(report: dict[str, Any]) -> str:
     """Canonical JSON with a hard boundary around untrusted values."""
@@ -94,16 +122,28 @@ def build_user_prompt(report: dict[str, Any]) -> str:
         f"{FACT_BUNDLE_OPEN}\n{serialize_fact_bundle(report)}\n{FACT_BUNDLE_CLOSE}\n\n"
         "Allowed evidence IDs: " + ", ".join(evidence_ids) + ".\n\n"
         "Return JSON with: schemaVersion set to \"1.0\"; a headline object whose text is "
-        "8 to 160 characters; and 4 to 6 paragraphs, each 20 to 900 characters. "
+        "8 to 160 characters; and 5 to 7 paragraphs, each 20 to 900 characters. "
         "Every headline and paragraph must carry 1 to 6 different allowed evidence IDs. "
         "Use these paragraph kinds at least once: summary, regime, structure, levels, "
-        "momentum, risk_notes, uncertainty. Add multi_timeframe only when the bundle has "
+        "momentum, volume, risk_notes, uncertainty. Add multi_timeframe only when the bundle has "
         "multiple frames. State conflicts and missing evidence plainly. Do not produce "
         "markdown or prose outside the JSON object."
     )
 
 def build_prompts(report: dict[str, Any]) -> tuple[str, str]:
     return SYSTEM_PROMPT, build_user_prompt(report)
+
+# Fixed explanations only: nothing from the rejected reply is replayed.
+_REPAIR_HINTS = {
+    "volume_outside_volume_section": "move every volume statement into the volume paragraph",
+    "contradictory_availability": "do not call a metric unavailable when you also give its value",
+    "headline_repeated": "the structure paragraph must not restate the headline",
+    "field_name_language": "replace data field names with plain words",
+    "advice_language": "remove banned words, including signal",
+    "unsupported_number": "use only numbers present in the bundle",
+    "unknown_symbol": "do not write evidence IDs or other capitalised codes in prose",
+}
+
 
 def build_repair_prompt(user_prompt: str, issue_codes: list[str]) -> str:
     """A repair attempt carries no previous model output.
@@ -114,9 +154,10 @@ def build_repair_prompt(user_prompt: str, issue_codes: list[str]) -> str:
     """
 
     codes = ", ".join(sorted(set(issue_codes))) or "unknown"
+    hints = "; ".join(_REPAIR_HINTS[code] for code in sorted(set(issue_codes)) if code in _REPAIR_HINTS)
     return (
         f"{user_prompt}\n\n"
-        f"The previous response failed validation with codes: {codes}. "
+        f"The previous response failed validation with codes: {codes}. {hints and 'Fix: ' + hints + '. '}"
         "Return a complete corrected JSON object that follows every rule. "
         "Do not explain the failure."
     )

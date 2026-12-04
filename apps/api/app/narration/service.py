@@ -19,6 +19,7 @@ from .budget import SpendGuard
 from .prompt import build_prompts, build_repair_prompt
 from .provider import NarrativeProvider, ProviderError, ProviderResult, provider_from_settings
 from .schema import NARRATIVE_PROMPT_VERSION, NARRATIVE_SCHEMA_VERSION
+from .style import rounded_narrative
 from .validate import ValidationIssue, ValidationResult, validate_narrative
 
 logger = logging.getLogger("ledgerline.narration")
@@ -124,12 +125,13 @@ def generate_narrative(
         else:
             result = validate_narrative(payload, report)
             if result.ok:
+                headline, paragraphs = rounded_narrative(payload)
                 return NarrationResult(
                     {
                         "status": "ok",
                         "schemaVersion": NARRATIVE_SCHEMA_VERSION,
-                        "headline": payload["headline"],
-                        "paragraphs": payload["paragraphs"],
+                        "headline": headline,
+                        "paragraphs": paragraphs,
                         "provider": provider.name,
                         "model": completion.model or model_name,
                         "promptVersion": NARRATIVE_PROMPT_VERSION,

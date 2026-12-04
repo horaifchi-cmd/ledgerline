@@ -11,6 +11,7 @@ from ..cache import TokenBucket
 from ..db import get_db
 from ..dependencies import CurrentAccount, current_account
 from ..repositories import bars as bars_repo
+from ..quotes import latest_quotes
 from ..repositories import instruments as repo
 from ..schemas import (
     BarFreshnessOut,
@@ -28,6 +29,11 @@ router = APIRouter(tags=["instruments"])
 # use the cache as an unmetered oracle.
 search_bucket = TokenBucket(capacity=60, refill_per_second=1)
 bars_bucket = TokenBucket(capacity=60, refill_per_second=1)
+
+
+def _quoted(db: Session, rows: list) -> list[InstrumentOut]:
+    quotes = latest_quotes(db, [row.id for row in rows])
+    return [InstrumentOut.from_row(row, quotes.get(row.id)) for row in rows]
 
 
 def _guard(account: CurrentAccount) -> None:
@@ -59,7 +65,7 @@ def search_instruments(
     _guard(account)
     result = repo.search(db, q, type, limit)
     return SearchResponse(
-        items=[InstrumentOut.from_row(row) for row in result.items],
+        items=_quoted(db, result.items),
         total=result.total,
         query=repo.normalize_term(q),
         universe="us-listed",
@@ -151,4 +157,4 @@ def get_instrument(
             status_code=404,
             detail={"code": "instrument_not_found", "message": f"No supported instrument {symbol.upper()!r}."},
         )
-    return InstrumentOut.from_row(row)
+    return _quoted(db, [row])[0]

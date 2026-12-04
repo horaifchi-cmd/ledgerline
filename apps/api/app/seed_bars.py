@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from .models import Instrument, MarketBar
 from .providers.fixture_bars import FIXTURE_SOURCE, generate_bars
-from .quotes import quote_for
+from .quotes import reference_for
 from .timeframes import TIMEFRAMES
 
 BAR_LIMIT = 300
@@ -24,7 +24,7 @@ def seed(db: Session, *, limit: int = BAR_LIMIT) -> tuple[int, int]:
     instruments = list(db.scalars(select(Instrument).where(Instrument.is_active.is_(True))).all())
     written = 0
     for instrument in instruments:
-        quote = quote_for(instrument.symbol)
+        quote = reference_for(instrument.symbol)
         if quote is None:
             continue
         for timeframe in TIMEFRAMES:

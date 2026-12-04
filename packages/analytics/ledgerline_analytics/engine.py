@@ -263,15 +263,9 @@ def analyze(
         eid for scenario in scenarios for eid in scenario["evidenceIds"]
     })
     missing = [eid for eid in referenced if eid not in evidence_by_id]
-    for eid in missing:
-        evidence_by_id[eid] = {
-            "id": eid,
-            "type": "unknown",
-            "value": {},
-            "source": "unavailable",
-            "observedAt": data_as_of,
-            "quality": "unknown",
-        }
+    if missing:
+        # A citation must point at a produced fact. Never paper over a gap.
+        raise AnalysisError("evidence_missing", "The report cites evidence that was not produced: " + ", ".join(missing))
 
     report: dict[str, Any] = {
         "schemaVersion": REPORT_SCHEMA_VERSION,
@@ -587,7 +581,7 @@ def _sections(symbol: str, timeframe: str, facts: dict[str, Any], regime: dict[s
     )
     return [
         {"key": "summary", "title": "Summary", "status": "ok", "body": f"{symbol.upper()} {timeframe} closed at {last:.2f}, {abs(change):.2f}% {direction} the prior close. {volume_text}", "evidenceIds": [f"PX-{timeframe}", f"RSI14-{timeframe}", f"VOL20-{timeframe}"]},
-        {"key": "trend", "title": "Trend", "status": "ok", "body": f"EMA 20 is {facts['trend']['ema20']:.2f} and EMA 50 is {facts['trend']['ema50']:.2f}; the 20-period slope is {facts['trend']['ema20SlopeAtr']:.2f} ATR over five bars. {regime_text}", "evidenceIds": [f"EMA20-{timeframe}", f"EMA50-{timeframe}", "REGIME"]},
+        {"key": "trend", "title": "Trend", "status": "ok", "body": f"EMA 20 is {facts['trend']['ema20']:.2f} and EMA 50 is {facts['trend']['ema50']:.2f}; the 20-period slope is {facts['trend']['ema20SlopeAtr']:.2f} ATR over five bars. {regime_text}", "evidenceIds": [f"EMA20-{timeframe}", f"EMA50-{timeframe}", *(["REGIME"] if regime["status"] == "ok" else [])]},
         {"key": "structure", "title": "Structure", "status": "ok" if facts["structure"]["direction"] else "insufficient_evidence", "body": f"{facts['structure']['label']}. {facts['structure']['note']} {len(facts['structure']['breaks'])} close-based break events were recorded in this window.", "evidenceIds": [f"STRUCT-{timeframe}"]},
         {"key": "momentum", "title": "Momentum", "status": "ok", "body": f"RSI 14 is {facts['momentum']['rsi14']:.1f} ({facts['momentum']['rsiLabel'].lower()}); the MACD histogram is {facts['momentum']['histogramAtr']:.2f} ATR from the signal line.", "evidenceIds": [f"RSI14-{timeframe}", f"MACD-{timeframe}"]},
         {"key": "volatility", "title": "Volatility", "status": "ok" if facts["volatility"]["atrPercentile"] is not None else "insufficient_history", "body": f"ATR 14 is {facts['volatility']['atr14']:.2f} ({facts['volatility']['atrPct']:.2f}% of close), at the {facts['volatility']['atrPercentile']}th percentile of the trailing sample. Realized range is {facts['volatility']['label']}.", "evidenceIds": [f"ATR14-{timeframe}"]},

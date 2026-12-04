@@ -17,7 +17,7 @@ from ledgerline_analytics import Bar, analyze
 from ..config import settings
 from ..narration import generate_narrative
 from ..providers.fixture_bars import generate_bars
-from ..quotes import quote_for
+from ..quotes import reference_for
 from ..timeframes import TIMEFRAMES
 
 SYMBOLS = ("AAPL", "MSFT", "NVDA", "SPY", "QQQ", "JPM", "XOM", "UNH", "AMZN", "GOOGL", "META", "TSLA")
@@ -25,7 +25,7 @@ DEPTH_FRAMES = {"basic": ("1D",), "deep": ("1D", "4H", "1H"), "advanced": tuple(
 
 
 def demo_report(symbol: str, depth: str) -> dict:
-    quote = quote_for(symbol)
+    quote = reference_for(symbol)
     if quote is None:
         raise ValueError(f"no demo quote for {symbol}")
     frames = {
@@ -45,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
     if not settings.ai_configured:
         print("No model provider is configured. Set AI_PROVIDER, AI_MODEL and AI_API_KEY.")
         return 2
-    symbols = [symbol for symbol in SYMBOLS if quote_for(symbol)]
+    symbols = [symbol for symbol in SYMBOLS if reference_for(symbol)]
     print(f"model {settings.ai_model}; {args.runs} reports per depth")
     for depth in DEPTH_FRAMES:
         rows = [generate_narrative(demo_report(symbols[i % len(symbols)], depth)).narrative for i in range(args.runs)]
