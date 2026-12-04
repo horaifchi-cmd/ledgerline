@@ -164,12 +164,16 @@ configured, so every currently stored report shows the deterministic fallback.
 The scoped copilot answers from the stored evidence index with citations and
 never calls a model.
 
-### Stage A: AI research note — code complete, live verification pending
+### Stage A: AI research note — code complete, awaiting owner approval
 
-Native Anthropic provider, monthly spend guard (`ai_spend`), credits checked
-before any model call, one generation per user at a time, demo-only
-`app.tools.narrate_version`, and `app.tools.measure_narration` for cost and pass
-rate. Open: a real API key, the live smoke test, and measured tokens and cost.
+Native Anthropic and OpenAI-compatible providers, monthly spend guard
+(`ai_spend`), credits checked before any model call, one generation per user at a
+time, demo-only `app.tools.narrate_version`, and `app.tools.measure_narration`.
+Live check on synthetic data with `gemini-3.5-flash-lite`: the smoke test passes;
+notes passed 9/10 Basic, 8/10 Deep and 3/10 Advanced, with 0, 2 and 7 provider
+errors whose cause was not captured. Estimated cost per report is about USD
+0.004-0.005. Open: confirm token prices and tier, explain the provider errors.
+The Anthropic provider has no live verification.
 
 ### M6: History and notes (1.5 weeks) — shipped in fixture build
 
