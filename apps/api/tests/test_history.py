@@ -152,7 +152,7 @@ def test_export_is_gated_by_entitlement_and_contains_honest_labels(client: TestC
     assert response.headers["content-type"].startswith("text/markdown")
     assert "attachment" in response.headers["content-disposition"]
     markdown = response.text
-    assert "Synthetic fixture bars" in markdown
+    assert "Demo data, not live market data" in markdown
     assert "No target" in markdown
     assert "AAPL" in markdown
     assert "## Sections" in markdown

@@ -13,6 +13,7 @@ import {
 } from "@/components/analysis-manage";
 import { Badge, Eyebrow } from "@/components/ui";
 import { IconArrow, IconChevron, IconInfo, IconLock, IconSpark } from "@/components/icons";
+import { COPY } from "@/lib/copy";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -48,7 +49,7 @@ function NarrativeCard({ narrative }: { narrative: AnalysisNarrative }) {
       <div className="card-head">
         <IconSpark size={14} />
         <h2 id="narrative-heading">AI research note</h2>
-        <span className="label">Synthetic · evidence-bound</span>
+        <span className="label">{COPY.report.summaryLabel}</span>
         <div className="grow" />
         <Badge tone={valid ? "up" : "warn"}>{valid ? "Validated" : "Unavailable"}</Badge>
       </div>
@@ -181,7 +182,7 @@ export default async function AnalysisReportPage({
             <span>{analysis.name}</span>
             <span aria-hidden="true">·</span>
             <span>{analysis.exchange}</span>
-            <Badge tone="warn">Synthetic</Badge>
+            <Badge tone="warn">{COPY.data.chip}</Badge>
             <Badge>Delayed</Badge>
             <Badge tone={analysis.status === "succeeded" ? "up" : "warn"}>{analysis.status}</Badge>
           </div>
@@ -262,7 +263,7 @@ canUseAdvanced={me?.entitlements.advancedDepth ?? false}
 ) : (
 <p className="field-note"><IconLock size={10} /> Markdown export requires an Elite entitlement.</p>
 )}
-<p className="field-note">Deterministic server-generated Markdown. The export includes synthetic-data and no-advice labels.</p>
+<p className="field-note">{COPY.report.exportNote}</p>
 </div>
 <DeleteAnalysisForm analysisId={analysis.id} />
 </div>
@@ -272,7 +273,7 @@ canUseAdvanced={me?.entitlements.advancedDepth ?? false}
 <div className="history-detail-grid">
 <section className="card versions-card" aria-labelledby="versions-heading">
 <div className="card-head">
-<h2 id="versions-heading">Version ledger</h2>
+<h2 id="versions-heading">{COPY.report.versions}</h2>
 <div className="grow" />
 <Badge tone="accent">v{latestVersion} current</Badge>
 </div>
@@ -470,16 +471,13 @@ Compare to v{latestVersion}
               <Badge tone="accent">{analysis.engineVersion}</Badge>
             </div>
             <div className="ctx-body">
-              <div className="kv"><span>Engine</span><b>{analysis.engineVersion}</b></div>
+              <div className="kv"><span>Version</span><b>{analysis.engineVersion}</b></div>
               <div className="kv"><span>Method</span><b className="hash">{analysis.methodVersion}</b></div>
               <div className="kv"><span>Schema</span><b>{analysis.reportSchemaVersion ?? report.schemaVersion}</b></div>
               <div className="kv"><span>Input hash</span><b className="hash" title={analysis.inputHash}>{analysis.inputHash.slice(0, 16)}…</b></div>
               <div className="kv"><span>Output hash</span><b className="hash" title={analysis.outputHash}>{analysis.outputHash.slice(0, 16)}…</b></div>
               <div className="kv"><span>Credits charged</span><b>{analysis.creditsCharged}</b></div>
-              <p className="levels-note">
-                Re-running the same inputs reproduces the output hash. Persisted evidence
-                is tied to this version, not recomputed in the browser.
-              </p>
+              <p className="levels-note">{COPY.report.integrity}</p>
             </div>
           </section>
 
@@ -512,14 +510,13 @@ Compare to v{latestVersion}
       <footer className="provenance">
         <span><b>Report</b> {analysis.id.slice(0, 8)}</span>
         <span><b>Data as of</b> {analysis.dataAsOf ? formatTimestamp(analysis.dataAsOf) : "—"}</span>
-        <span><b>Engine</b> {analysis.engineVersion} · methodology {analysis.methodVersion}</span>
+        <span><b>Version</b> {analysis.engineVersion} · method {analysis.methodVersion}</span>
         <span><b>Plan</b> {me?.entitlements.plan ?? "research workspace"}</span>
         <span style={{ marginLeft: "auto" }}>Research only · not investment advice</span>
       </footer>
 
       <p className="levels-note report-disclaimer">
-        {meta?.disclaimer ?? "Synthetic fixture data for interface development. Not live market data, not a recommendation, and not investment advice."}
-        {" "}The deterministic engine emits conditional research, never a probability, target, order, or execution path.
+        {meta?.disclaimer ?? COPY.data.disclaimer} {COPY.report.noAdvice}
       </p>
     </>
   );

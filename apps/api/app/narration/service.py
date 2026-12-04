@@ -11,7 +11,8 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 import json
 import logging
-from time import monotonic
+import random
+from time import monotonic, sleep
 from typing import Any
 
 from ..config import Settings, settings as default_settings
@@ -19,10 +20,21 @@ from .budget import SpendGuard
 from .prompt import build_prompts, build_repair_prompt
 from .provider import NarrativeProvider, ProviderError, ProviderResult, provider_from_settings
 from .schema import NARRATIVE_PROMPT_VERSION, NARRATIVE_SCHEMA_VERSION
-from .style import rounded_narrative
+from .style import polished_narrative, with_digits
 from .validate import ValidationIssue, ValidationResult, validate_narrative
 
 logger = logging.getLogger("ledgerline.narration")
+
+# A note may make one extra call after a transient failure. All calls must fit
+# inside this, which stays below the web app's generation timeout.
+DEADLINE_SECONDS = 225.0
+BACKOFF_SECONDS = (2.0, 4.0)
+_TRANSIENT_CODES = {"model_timeout", "model_rate_limited"}
+_TRANSIENT_STATUS = {429, 503}
+
+
+def _transient(error: ProviderError) -> bool:
+    return error.code in _TRANSIENT_CODES or error.status in _TRANSIENT_STATUS
 
 # Readers see one calm sentence; the reason code keeps the cause for operators.
 UNAVAILABLE_MESSAGE = (
@@ -76,33 +88,45 @@ def generate_narrative(
     costs: list[Decimal] = []
     last_issues: list[ValidationIssue] = []
     recorded = True
+    retried = False
+
+    def time_for_another_call(wait: float = 0.0) -> bool:
+        return monotonic() - started + wait + config.ai_timeout_seconds <= DEADLINE_SECONDS
 
     for attempt_index in range(2):
         # The first attempt was cleared above; a repair is a second billed call.
-        if attempt_index and (not recorded or guard.blocked()):
+        if attempt_index and (not recorded or guard.blocked() or not time_for_another_call()):
             break
         attempts += 1
         prompt = user if attempt_index == 0 else build_repair_prompt(user, [issue.code for issue in last_issues])
-        attempt_started = monotonic()
-        try:
-            completion = provider.complete(system=system, user=prompt)
-        except ProviderError as error:
-            latency_ms += int((monotonic() - attempt_started) * 1000)
-            code = "provider_timeout" if error.code == "model_timeout" else "provider_error"
-            guard.record_failure(provider.name, str(model_name))
-            logger.warning(
-                "narration call failed on attempt %s: %s%s (provider %s, model %s)",
-                attempts, error.code, f" HTTP {error.status}" if error.status else "", provider.name, model_name,
-            )
+        while True:
+            attempt_started = monotonic()
+            try:
+                completion = provider.complete(system=system, user=prompt)
+                break
+            except ProviderError as error:
+                latency_ms += int((monotonic() - attempt_started) * 1000)
+                code = "provider_timeout" if error.code == "model_timeout" else "provider_error"
+                guard.record_failure(provider.name, str(model_name))
+                logger.warning(
+                    "narration call failed on attempt %s: %s%s (provider %s, model %s)",
+                    attempts, error.code, f" HTTP {error.status}" if error.status else "", provider.name, model_name,
+                )
+                wait = random.uniform(*BACKOFF_SECONDS)
+                # Once per note. The monthly guard is asked again, and the per-report
+                # cap still holds: a failed call reports no cost to add.
+                if not retried and _transient(error) and time_for_another_call(wait) and not guard.blocked():
+                    retried = True
+                    sleep(wait)
+                    attempts += 1
+                    continue
+            except Exception as error:
+                latency_ms += int((monotonic() - attempt_started) * 1000)
+                logger.error("narration call failed unexpectedly: %s", type(error).__name__)
+                guard.record_failure(provider.name, str(model_name))
+                code = "provider_error"
             return NarrationResult(
                 _unavailable(code, model_name, attempts, latency_ms, _token_summary(input_tokens, output_tokens), _cost_summary(costs), skipped=False, provider=provider.name)
-            )
-        except Exception as error:
-            latency_ms += int((monotonic() - attempt_started) * 1000)
-            logger.error("narration call failed unexpectedly: %s", type(error).__name__)
-            guard.record_failure(provider.name, str(model_name))
-            return NarrationResult(
-                _unavailable("provider_error", model_name, attempts, latency_ms, _token_summary(input_tokens, output_tokens), _cost_summary(costs), skipped=False, provider=provider.name)
             )
 
         recorded = guard.record(provider.name, completion)
@@ -120,12 +144,15 @@ def generate_narrative(
                 )
 
         payload, parse_issues = _parse(completion)
+        if payload is not None:
+            # Spelled-out numbers become digits first, so they are checked too.
+            payload = with_digits(payload)
         if parse_issues:
             last_issues = parse_issues
         else:
             result = validate_narrative(payload, report)
             if result.ok:
-                headline, paragraphs = rounded_narrative(payload)
+                headline, paragraphs = polished_narrative(payload, report)
                 return NarrationResult(
                     {
                         "status": "ok",

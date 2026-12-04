@@ -16,6 +16,7 @@ from typing import Any, Iterable
 from jsonschema import Draft202012Validator
 
 from .schema import EVIDENCE_ID_PATTERN, NARRATIVE_JSON_SCHEMA
+from .style import SUFFIXES
 
 NUMBER = re.compile(r"(?<![\w])[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?", re.ASCII)
 ISO_DATE = re.compile(
@@ -43,6 +44,14 @@ METRICS = {
     "MACD": re.compile(r"\bMACD\b"),
 }
 INDICATOR_NAME = re.compile(r"\b[A-Za-z]+\d+\b|\bprior \d+\b|\b\d+[- ](?:period|day|bar|session)s?\b", re.IGNORECASE)
+
+COMPACT_SUFFIX = re.compile(r"([KMBT])(?![A-Za-z0-9])")
+COMPACT_FIGURE = re.compile(r"(?<![\w])\d+(?:\.\d+)?[KMBT](?![A-Za-z0-9])")
+STIFF_PHRASE = re.compile(r"\bwith an? [\w-]+ label\b|\bclassified as\b|\bmeasured against\b", re.IGNORECASE)
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+# The prompt asks for 25; the checker allows a little slack.
+MAX_SENTENCE_WORDS = 30
+DIRECTION = re.compile(r"\b(up|down)\s+(\d+(?:\.\d+)?)\s?%", re.IGNORECASE)
 
 TECHNICAL_VOCAB = {
     "API", "ATR", "CEO", "CFO", "CLI", "CSV", "EMA", "ETF", "ETS", "FED", "GDP",
@@ -115,6 +124,7 @@ def validate_narrative(payload: Any, report: dict[str, Any]) -> ValidationResult
     issues.extend(_number_issues(payload, report))
     issues.extend(_consistency_issues(payload, report))
     issues.extend(_style_issues(payload))
+    issues.extend(_direction_issues(payload, report))
     return ValidationResult(ok=not issues, issues=issues[:20])
 
 def _schema_issues(payload: Any) -> list[ValidationIssue]:
@@ -172,7 +182,13 @@ def _number_issues(payload: dict[str, Any], report: dict[str, Any]) -> list[Vali
                 value = float(raw)
             except ValueError:
                 continue
-            if not _number_present(value, allowed):
+            suffix = COMPACT_SUFFIX.match(masked, match.end())
+            if suffix:
+                present = _compact_present(raw, suffix[1], allowed)
+                raw += suffix[1]
+            else:
+                present = _number_present(value, allowed)
+            if not present:
                 issues.append(
                     ValidationIssue(
                         "unsupported_number",
@@ -182,6 +198,34 @@ def _number_issues(payload: dict[str, Any], report: dict[str, Any]) -> list[Vali
                 )
                 break
     return issues
+
+def _compact_present(raw: str, suffix: str, allowed: set[float]) -> bool:
+    """A figure such as 248M must be an exact value correctly rounded: within half
+    of its last shown digit, and never more than half a percent away."""
+
+    places = len(raw.partition(".")[2])
+    size = SUFFIXES[suffix]
+    shown = abs(float(raw)) * size
+    half_step = 0.5 * 10**-places * size
+    return any(
+        abs(shown - value) <= min(half_step, value * 0.005) * (1 + 1e-9) for value in allowed if value >= size * 0.995
+    )
+
+
+def _direction_issues(payload: dict[str, Any], report: dict[str, Any]) -> list[ValidationIssue]:
+    """"up 1.35%" must not describe a fall."""
+
+    changes = [((report.get("facts") or {}).get("price") or {}).get("changePct")]
+    changes += [((frame or {}).get("price") or {}).get("changePct") for frame in (report.get("frames") or {}).values()]
+    changes = [float(value) for value in changes if isinstance(value, (int, float)) and value]
+    issues: list[ValidationIssue] = []
+    for path, text in _texts(payload):
+        for word, number in DIRECTION.findall(text):
+            matching = [value for value in changes if abs(abs(value) - float(number)) <= 0.011]
+            if matching and not any((value > 0) == (word.lower() == "up") for value in matching):
+                issues.append(ValidationIssue("wrong_direction", path, "A change is described in the wrong direction."))
+    return issues
+
 
 def _consistency_issues(payload: dict[str, Any], report: dict[str, Any]) -> list[ValidationIssue]:
     issues: list[ValidationIssue] = []
@@ -200,7 +244,8 @@ def _consistency_issues(payload: dict[str, Any], report: dict[str, Any]) -> list
     if not frames:
         frames = {str(report.get("timeframe") or "").upper()}
     for path, text in _texts(payload):
-        for token in TIMEFRAME.findall(text):
+        # 30M is a figure (thirty million, checked above), not the 30m timeframe.
+        for token in TIMEFRAME.findall(COMPACT_FIGURE.sub(" ", text)):
             if token.upper() not in frames:
                 issues.append(
                     ValidationIssue("unknown_timeframe", path, f"Timeframe {token!r} is not in the frozen bundle.")
@@ -213,6 +258,10 @@ def _style_issues(payload: dict[str, Any]) -> list[ValidationIssue]:
     stated: dict[str, str] = {}
     missing: dict[str, str] = {}
     for path, text in _texts(payload):
+        if STIFF_PHRASE.search(text):
+            issues.append(ValidationIssue("stiff_phrase", path, "Write plainly, without report-engine phrasing."))
+        if any(len(sentence.split()) > MAX_SENTENCE_WORDS for sentence in SENTENCE_END.split(text)):
+            issues.append(ValidationIssue("sentence_too_long", path, "Use short sentences."))
         if FIELD_NAME.search(text):
             issues.append(ValidationIssue("field_name_language", path, "Data field names are not trader language."))
         for clause in CLAUSE_BREAK.split(text):

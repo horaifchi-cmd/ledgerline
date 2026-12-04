@@ -7,6 +7,7 @@ import { CommandPalette } from "@/components/command-palette";
 import { MarketClock } from "@/components/market-clock";
 import { BrandMark, IconChevron, IconSearch } from "@/components/icons";
 import type { Instrument } from "@/lib/types";
+import { COPY } from "@/lib/copy";
 
 function sectionFor(pathname: string) {
   if (pathname.startsWith("/analysis/")) return "Analysis";
@@ -67,9 +68,9 @@ export function TopBar({ instruments }: { instruments: Instrument[] }) {
           <MarketClock />
         </span>
 
-        <span className="status-chip" title="Fixture feed only. No licensed market data connected.">
+        <span className="status-chip" title={COPY.data.chipTitle}>
           <span className="dot" aria-hidden="true" />
-          Sample feed
+          {COPY.data.chip}
         </span>
 
         <button

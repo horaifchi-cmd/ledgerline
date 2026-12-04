@@ -44,7 +44,7 @@ def test_generation_is_deterministic_persisted_and_charged_once(client: TestClie
         assert set(scenario["evidenceIds"]) <= evidence_ids
         assert "target" not in str(scenario).lower()
         assert "probability" not in str(scenario).lower()
-    assert any("synthetic" in item.lower() for item in body["report"]["limitations"])
+    assert any("demo data" in item.lower() for item in body["report"]["limitations"])
 
     replay = _run(client)
     assert replay.status_code == 201

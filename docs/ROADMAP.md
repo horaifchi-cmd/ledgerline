@@ -175,11 +175,18 @@ errors whose cause was not captured. Estimated cost per report is about USD
 0.004-0.005. Open: confirm token prices and tier, explain the provider errors.
 The Anthropic provider has no live verification.
 
-### Sign-in — in review
+### Sign-in — merged (PR #2)
 
 Google (shown only when configured) or an emailed 6-digit code, Free plan on
 first login, local-only demo. Not yet verified against real Google or a real mail
 provider. Terms and Privacy are still placeholders.
+
+### Trader wording and note style — in review
+
+Reader-facing copy in `apps/web/lib/copy.ts`; the end-to-end test fails on listed
+developer terms on any rendered page. AI notes (prompt `m5-narrative-1.6`) retry
+once on 429, 503 or timeout. Gemini free tier on synthetic data passed 12 of 12
+(4 per depth), a small sample.
 
 ### M6: History and notes (1.5 weeks) — shipped in fixture build
 

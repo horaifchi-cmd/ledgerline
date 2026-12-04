@@ -19,6 +19,7 @@ import { ChartPanel, GenerateButton } from "@/components/chart-panel";
 import { Badge, Eyebrow } from "@/components/ui";
 import { IconArrow, IconChevron, IconInfo } from "@/components/icons";
 import { WatchlistToggle } from "@/components/watchlist-controls";
+import { COPY, sourceLabel } from "@/lib/copy";
 
 const DEPTH_ORDER: readonly Depth[] = ["basic", "deep", "advanced"];
 
@@ -107,7 +108,7 @@ export default async function AnalysisPage({ params }: { params: Promise<{ symbo
             {instrument.changePct !== null ? formatPercent(instrument.changePct) : "No quote"}
           </span>
           <span className="quote-meta">
-            {instrument.dataStatus === "fixture" ? "synthetic sample · delayed" : "no verified mapping"}
+            {instrument.dataStatus === "fixture" ? COPY.data.quoteMeta : COPY.data.noQuote}
           </span>
         </div>
         <div className="head-actions">
@@ -168,11 +169,7 @@ export default async function AnalysisPage({ params }: { params: Promise<{ symbo
                     <h2 id="context-unavailable">Analysis context</h2>
                     <span className="badge warn">Pending history</span>
                   </div>
-                  <p className="context-copy">
-                    At least {frames[0]?.required ?? 260} bars are required before deterministic
-                    context can render. Stored history is below that threshold, so no support,
-                    resistance, scenario, or evidence card is generated from a shortened window.
-                  </p>
+                  <p className="context-copy">{COPY.chart.needHistory}</p>
                 </section>
               </aside>
             )}
@@ -185,11 +182,11 @@ export default async function AnalysisPage({ params }: { params: Promise<{ symbo
         <span>
           <b>Bars</b>{" "}
           {frames.length > 0
-            ? `${frames.length} timeframes · ${frames[0].bars.length} per window · ${frames[0].provenance.source}`
+            ? `${frames.length} timeframes · ${frames[0].bars.length} per window · ${sourceLabel(frames[0].provenance.source)}`
             : "unavailable"}
         </span>
         <span><b>Evidence</b> {daily?.evidence.length ?? 0} ids</span>
-        <span><b>Engine</b> deterministic · {meta?.engineVersion ?? "1.0.0"}</span>
+        <span><b>Version</b> {meta?.engineVersion ?? "—"}</span>
         <span style={{ marginLeft: "auto" }}>
           <Link href="/analyses" className="crumb-link">All analyses <IconArrow size={11} /></Link>
         </span>
@@ -197,12 +194,7 @@ export default async function AnalysisPage({ params }: { params: Promise<{ symbo
 
       <p className="levels-note" style={{ display: "flex", gap: 7, alignItems: "flex-start" }}>
         <IconInfo size={13} />
-        <span>
-          Research only. The server engine computes every report fact from stored synthetic
-          fixtures. Optional model narration must pass schema, evidence, and number checks;
-          with no provider configured it is unavailable and the deterministic sections remain.
-          No order can be placed from this workspace, and bars are delayed samples, not licensed or live market data.
-        </span>
+        <span>{COPY.chart.pageNote}</span>
       </p>
     </>
   );

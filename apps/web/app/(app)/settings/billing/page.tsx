@@ -2,6 +2,7 @@ import { getMe, getUsage } from "@/lib/api";
 import { formatTimestamp } from "@/lib/format";
 import { Badge, Eyebrow } from "@/components/ui";
 import { IconInfo, IconLock } from "@/components/icons";
+import { COPY } from "@/lib/copy";
 
 export const metadata = { title: "Billing" };
 
@@ -11,7 +12,7 @@ const PLANS = [
     name: "Free",
     price: "$0",
     cadence: "forever",
-    features: ["5 credits / month", "1 timeframe", "10 watchlist names", "30-day history", "No narrative"],
+    features: ["5 credits / month", "1 timeframe", "10 watchlist names", "30-day history"],
   },
   {
     id: "pro",
@@ -43,20 +44,16 @@ export default async function BillingPage() {
           <h1 className="display">
             Credits, <em>counted plainly.</em>
           </h1>
-          <p className="sub">
-            Balances are computed from an append-only usage ledger, never edited in place.
-            Payments, invoices, and plan changes are not connected; this page cannot charge a
-            card or move a balance.
-          </p>
+          <p className="sub">{COPY.billing.intro}</p>
         </div>
         <div className="head-actions">
-          <button type="button" className="btn" disabled title="Billing portal arrives with payments (M7)">
+          <button type="button" className="btn" disabled title={COPY.billing.soon}>
             Manage billing
           </button>
         </div>
       </div>
 
-      <div className="panel surface-light section" aria-labelledby="current-heading">
+      <div className="panel panel-dark section" aria-labelledby="current-heading">
         <div className="panel-head">
           <div>
             <h2 id="current-heading">Current period</h2>
@@ -73,7 +70,7 @@ export default async function BillingPage() {
             <div className="big num">{usage.creditsRemaining} <small>/ {usage.creditsTotal}</small></div>
           </div>
           <div>
-            <span className="label">Committed</span>
+            <span className="label">Used</span>
             <div className="big num">{usage.creditsUsed} <small>this period</small></div>
           </div>
           <div>
@@ -94,40 +91,29 @@ export default async function BillingPage() {
           <span style={{ width: Math.min(100, pct) + "%" }} />
         </div>
         <p className="panel-note">
-          <IconInfo size={12} /> No payment method is stored. Balance is a SQL aggregate over
-          committed ledger lines; reservations are released when a run fails.
-        </p>
+          <IconInfo size={12} /> {COPY.billing.balanceNote}</p>
       </div>
 
-      <div className="panel surface-light section" aria-labelledby="ledger-heading">
+      <div className="panel panel-dark section" aria-labelledby="ledger-heading">
         <div className="panel-head">
           <div>
-            <h2 id="ledger-heading">Credit ledger</h2>
-            <p className="lede">Immutable lines. Corrections are new lines, never edits.</p>
+            <h2 id="ledger-heading">{COPY.billing.historyTitle}</h2>
+            <p className="lede">{COPY.billing.historyLede}</p>
           </div>
-          <Badge>0 lines</Badge>
         </div>
         <div className="empty empty-ledger">
-          <div className="big">No ledger lines.</div>
-          <p>
-            Nothing has been committed this period. A line appears only when an analysis
-            actually runs and charges credits after its report is stored.
-          </p>
+          <div className="big">{COPY.billing.historyEmptyTitle}</div>
+          <p>{COPY.billing.historyEmpty}</p>
         </div>
-        <p className="panel-note">
-          <IconLock size={12} /> The ledger endpoint is intentionally not exposed yet; the
-          balance above is the aggregate the API serves. Detailed statements ship with
-          payments in M7.
-        </p>
       </div>
 
-      <div className="panel surface-light section" aria-labelledby="plans-heading">
+      <div className="panel panel-dark section" aria-labelledby="plans-heading">
         <div className="panel-head">
           <div>
             <h2 id="plans-heading">Plans</h2>
-            <p className="lede">Pricing is a hypothesis, not a validated result. Annual includes two bonus months.</p>
+            <p className="lede">{COPY.billing.plansLede}</p>
           </div>
-          <Badge tone="warn">Checkout not open</Badge>
+          <Badge tone="warn">{COPY.billing.plansBadge}</Badge>
         </div>
         <div className="plan-grid">
           {PLANS.map((plan) => {
@@ -144,7 +130,7 @@ export default async function BillingPage() {
                   type="button"
                   className={"btn btn-sm" + (current ? " btn-primary" : "")}
                   disabled
-                  title={current ? "Current plan" : "Plan changes open with payments (M7)"}
+                  title={current ? "Current plan" : COPY.billing.soon}
                 >
                   {current ? "Current plan" : "Change plan"}
                 </button>
@@ -153,9 +139,7 @@ export default async function BillingPage() {
           })}
         </div>
         <p className="panel-note">
-          <IconLock size={12} /> No checkout URL, webhook, or entitlement sync exists. The
-          plan on your account is set server-side.
-        </p>
+          <IconLock size={12} /> {COPY.billing.plansNote}</p>
       </div>
 
       <p className="provenance" style={{ borderTop: 0, paddingTop: 0 }}>

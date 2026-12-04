@@ -157,7 +157,7 @@ def test_model_timeout_degrades_without_raising() -> None:
     result = generate_narrative(_report(), provider=provider)
     assert result.status == "unavailable"
     assert result.narrative["reason"]["code"] == "provider_timeout"
-    assert result.narrative["attempts"] == 1
+    assert result.narrative["attempts"] == 2
     assert result.narrative["validation"]["status"] == "failed"
 
 def test_unconfigured_provider_does_not_call_network() -> None:

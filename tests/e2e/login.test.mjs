@@ -9,6 +9,8 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import { BANNED_TERMS } from "../../apps/web/lib/banned-terms.mjs";
+
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const venv = `${root}/apps/api/.venv/bin/python`;
 const python = process.env.E2E_PYTHON ?? (existsSync(venv) ? venv : "python");
@@ -107,4 +109,51 @@ test("ask for a code, type it, land signed in, sign out", async () => {
   const out = await fetch(`${WEB}/v1/auth/sign-out`, { method: "POST", headers: { cookie, origin: WEB } });
   assert.equal(out.status, 200);
   assert.match(out.headers.getSetCookie().join(";"), /mi_session=""/);
+});
+
+/** What a reader can see or hear: page text and the labels attached to elements. */
+function readerText(html) {
+  const labels = [...html.matchAll(/\s(?:title|aria-label|placeholder|alt|content)="([^"]*)"/g)].map((match) => match[1]);
+  const body = html
+    .replace(/<(script|style|svg)\b[\s\S]*?<\/\1>/g, " ")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<[^>]+>/g, " ");
+  return unescape(`${body} ${labels.filter((label) => !label.startsWith("width=")).join(" ")}`).replace(/\s+/g, " ");
+}
+
+test("no developer wording on any rendered page", async () => {
+  const email = `words-${Date.now()}@auth-e2e.local`;
+  const page = await (await fetch(`${WEB}/sign-in`)).text();
+  const sent = await (await submit(page, { email })).text();
+  const code = await until(async () => apiLog.match(new RegExp(`sign-in code for ${email} .*?: (\\d{6})`))?.[1], "the code");
+  const verified = await submit(sent, { code });
+  const cookie = verified.headers.getSetCookie().find((value) => value.startsWith("mi_session=")).split(";")[0];
+  const headers = { cookie, "content-type": "application/json" };
+  const call = (path, init) => fetch(`${API}${path}`, { headers, ...init });
+  assert.equal((await call("/v1/watchlist/items", { method: "POST", body: JSON.stringify({ symbol: "NVDA" }) })).status, 201);
+  const made = await call("/v1/analyses", {
+    method: "POST", headers: { ...headers, "idempotency-key": `words-${Date.now()}` },
+    body: JSON.stringify({ symbol: "NVDA", timeframe: "1D", depth: "basic" }),
+  });
+  assert.equal(made.status, 201);
+  const { id } = await made.json();
+
+  const found = [];
+  const pages = ["/", "/search", "/analyses", "/history", "/settings", "/settings/billing", "/analysis/NVDA", `/analyses/${id}`, "/analysis/NOPE", "/no-such-page"];
+  for (const path of [...pages, "signed-out:/sign-in", "signed-out:/terms", "signed-out:/privacy"]) {
+    const signedOut = path.startsWith("signed-out:");
+    const response = await fetch(`${WEB}${path.replace("signed-out:", "")}`, { headers: signedOut ? {} : { cookie } });
+    const text = readerText(await response.text());
+    assert.ok(text.length > 200, `${path} rendered`);
+    for (const term of BANNED_TERMS) {
+      const hit = text.match(new RegExp(term.source, term.flags.includes("g") ? term.flags : `${term.flags}g`));
+      if (hit) {
+        const at = text.search(term);
+        found.push(`${path}: "${hit[0]}" in …${text.slice(Math.max(0, at - 60), at + 60)}…`);
+      }
+    }
+  }
+  assert.deepEqual(found, []);
+  const missing = readerText(await (await fetch(`${WEB}/no-such-page`, { headers: { cookie } })).text());
+  assert.match(missing, /We couldn.t find that page or ticker\. Ledgerline covers selected US stocks and ETFs\./);
 });

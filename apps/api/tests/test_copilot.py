@@ -36,7 +36,7 @@ def test_answer_is_grounded_in_report_evidence() -> None:
     assert answer["evidenceIds"] == ["EMA20-1D"]
     assert answer["mode"] == "deterministic"
     assert answer["provider"] == "none"
-    assert answer["limitations"] == ["Synthetic fixture data."]
+    assert answer["limitations"] == ["demo data."]
 
 def test_out_of_scope_and_advice_questions_are_refused_without_evidence() -> None:
     report = {"sections": [], "evidence": [], "limitations": []}
@@ -61,7 +61,7 @@ def test_api_returns_citations_and_does_not_charge(client: TestClient) -> None:
     assert body["evidenceIds"]
     stored_ids = {row["id"] for row in analysis["evidence"]}
     assert set(body["evidenceIds"]) <= stored_ids
-    assert any("synthetic" in item.lower() for item in body["limitations"])
+    assert any("demo data" in item.lower() for item in body["limitations"])
     assert "target" not in body["answer"].lower()
     assert "probability" not in body["answer"].lower()
 

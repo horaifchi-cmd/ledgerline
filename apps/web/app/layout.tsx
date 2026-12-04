@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, Instrument_Serif } from "next/font/google";
 import "./globals.css";
+import { COPY } from "@/lib/copy";
 
 const serif = Instrument_Serif({
   subsets: ["latin"],
@@ -30,7 +31,7 @@ export const metadata: Metadata = {
     template: "%s · Ledgerline",
   },
   description:
-    "A research workspace for US-listed equities: deterministic structure, cited evidence, and no execution path. Fixture build.",
+    COPY.meta.description,
   robots: { index: false, follow: false },
 };
 

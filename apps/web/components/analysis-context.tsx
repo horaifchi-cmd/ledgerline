@@ -2,6 +2,7 @@ import type { Facts } from "@/lib/analysis";
 import { formatPrice, formatPercent } from "@/lib/format";
 import { Badge } from "@/components/ui";
 import { IconInfo, IconLock, IconCheck } from "@/components/icons";
+import { COPY } from "@/lib/copy";
 
 function pivotDate(iso: string) {
   return new Intl.DateTimeFormat("en-US", {
@@ -15,7 +16,7 @@ function pivotDate(iso: string) {
 
 function Strength({ value }: { value: number }) {
   return (
-    <span className="strength" role="img" aria-label={"Fixture strength " + value + " of 4"}>
+    <span className="strength" role="img" aria-label={"Strength " + value + " of 4"}>
       {[1, 2, 3, 4].map((tick) => (
         <span key={tick} className={tick <= value ? "tick on" : "tick"} />
       ))}
@@ -37,7 +38,7 @@ export function AnalysisContext({ facts, price, sym }: { facts: Facts; price: nu
         <div className="ctx-body">
           <div className="regime-row">
             <div className="big">{facts.regime.label}</div>
-            <span className="badge warn">Fixture</span>
+            <span className="badge warn">Demo</span>
           </div>
           <ul className="check-list">
             {facts.regime.checks.map((check, index) => (
@@ -47,10 +48,7 @@ export function AnalysisContext({ facts, price, sym }: { facts: Facts; price: nu
               </li>
             ))}
           </ul>
-          <p className="levels-note">
-            Deterministic count of four trend checks, plus a compression override at or below
-            the 20th ATR percentile. The same rules run on the server when a report is generated.
-          </p>
+          <p className="levels-note">{COPY.chart.context}</p>
         </div>
       </section>
 
@@ -106,10 +104,7 @@ export function AnalysisContext({ facts, price, sym }: { facts: Facts; price: nu
               </div>
             ))}
           </div>
-          <p className="levels-note">
-            Clustered within 0.35 ATR, scored by source count and tests in the last 60 bars.
-            Prices are synthetic and distances are not trade recommendations.
-          </p>
+          <p className="levels-note">{COPY.chart.levelsNote}</p>
         </div>
       </section>
 
@@ -166,17 +161,14 @@ export function AnalysisContext({ facts, price, sym }: { facts: Facts; price: nu
         <div className="ctx-head">
           <h2 id="engine-heading">Analysis status</h2>
           <div className="grow" />
-          <Badge>Server-verified</Badge>
+          <Badge>Preview</Badge>
         </div>
         <div className="ctx-body">
           <div className="engine-lock">
             <IconLock size={16} />
             <div>
-              <h3>This browser view is a preview</h3>
-              <p>
-                Generate an analysis to store a versioned report produced by the server engine.
-                Only stored report facts, evidence ids, and hashes count as the record.
-              </p>
+              <h3>{COPY.chart.previewTitle}</h3>
+              <p>{COPY.chart.preview}</p>
             </div>
           </div>
           <div className="kv"><span>Timeframe</span><b>{facts.timeframe}</b></div>
@@ -190,10 +182,7 @@ export function AnalysisContext({ facts, price, sym }: { facts: Facts; price: nu
 
       <p className="levels-note" style={{ display: "flex", gap: 7, alignItems: "flex-start" }}>
         <IconInfo size={13} />
-        <span>
-          {sym} at {formatPrice(price)} is a fixture quote. Every value here is synthetic.
-          Research only; no order can be placed from this workspace.
-        </span>
+        <span>{COPY.data.footnote} Research only; Ledgerline never places orders.</span>
       </p>
     </div>
   );

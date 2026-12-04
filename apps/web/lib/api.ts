@@ -25,9 +25,9 @@ import type {
 
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:8000";
 const TIMEOUT_MS = 6_000;
-// Generating a report may wait on up to two model calls (AI_TIMEOUT_SECONDS each,
-// 60 by default). Giving up early would hide a run the API still completes and charges.
-const GENERATION_TIMEOUT_MS = 150_000;
+// Generating a report may wait on up to three model calls, which the API keeps
+// within 225 seconds. Giving up early would hide a run the API still completes and charges.
+const GENERATION_TIMEOUT_MS = 240_000;
 
 export class ApiError extends Error {
   constructor(
@@ -308,7 +308,7 @@ export function userMessage(error: unknown): string {
     case "question_invalid":
     return "Ask a plain-text question of 3–300 characters about this stored analysis.";
   case "report_unavailable":
-    return "That stored analysis has no deterministic sections to answer from.";
+    return "That report has no findings to answer from.";
   case "idempotency_key_required":
       return "The run request was missing its retry key. Nothing changed.";
     case "timeframe_not_entitled":

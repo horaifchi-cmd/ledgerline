@@ -300,12 +300,12 @@ def test_bars_are_persisted_chronological_and_labelled_synthetic(client: TestCli
     assert all(row["v"] > 0 for row in rows)
     assert body["provenance"]["provider"] == "fixture"
     assert body["provenance"]["source"] == "fixture-synthetic"
-    assert body["provenance"]["label"] == "Synthetic sample bars"
+    assert body["provenance"]["label"] == "Demo data"
     assert body["provenance"]["adjusted"] is True
     assert body["provenance"]["delayed"] is True
     assert body["provenance"]["asOf"] == rows[-1]["t"]
     assert body["provenance"]["ingestedAt"]
-    assert "not market prices" in body["provenance"]["note"].lower()
+    assert "not live market prices" in body["provenance"]["note"].lower()
     assert body["freshness"]["status"] == "synthetic"
     assert body["freshness"]["asOf"] == rows[-1]["t"]
 

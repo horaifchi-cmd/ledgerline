@@ -125,19 +125,18 @@ def get_bars(
         provenance=BarProvenanceOut(
             provider="fixture",
             source=series.source,
-            label="Synthetic sample bars",
+            label="Demo data",
             adjusted=series.adjusted,
             delayed=True,
             asOf=as_of,
             ingestedAt=series.ingested_at,
             note=(
-                "Deterministic fixture bars. No licensed market-data feed is "
-                "connected; these values are not market prices."
+                "Sample bars for preview. These values are not live market prices."
             ),
         ),
         freshness=BarFreshnessOut(
             status="synthetic",
-            label="Synthetic fixture snapshot",
+            label="Demo snapshot",
             asOf=as_of,
             ageSeconds=None,
         ),
