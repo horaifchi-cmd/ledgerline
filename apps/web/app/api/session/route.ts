@@ -1,5 +1,4 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { cookies } from "next/headers";
 import {
   createSessionToken,
   getSession,
@@ -37,7 +36,9 @@ export async function GET() {
   return NextResponse.json({ session: { email: session.email, plan: session.plan } });
 }
 
+/** The demo session. Signing out lives at /v1/auth/sign-out. */
 export async function POST(request: NextRequest) {
+  if (process.env.DEMO_MODE !== "true") return NextResponse.json({ error: "not_found" }, { status: 404 });
   const denied = forbidden(request);
   if (denied) return denied;
 
@@ -52,16 +53,4 @@ export async function POST(request: NextRequest) {
     maxAge: SESSION_MAX_AGE_SECONDS,
   });
   return response;
-}
-
-export async function DELETE() {
-  const store = await cookies();
-  store.set(SESSION_COOKIE, "", {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 0,
-  });
-  return NextResponse.json({ ok: true });
 }
