@@ -259,23 +259,21 @@ export function GenerateButton({
       <input type="hidden" name="symbol" value={symbol} />
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       <label className="generate-field">
-        <span>Timeframe</span>
+        <span>{COPY.generate.timeframe}</span>
         <select name="timeframe" value={timeframe} onChange={(event) => setTimeframe(event.target.value as Timeframe)}>
-          {timeframes.map((item) => <option key={item} value={item}>{item}</option>)}
+          {timeframes.map((item) => <option key={item} value={item}>{COPY.generate.timeframes[item] ?? item}</option>)}
         </select>
       </label>
       <label className="generate-field">
-        <span>Depth</span>
+        <span>{COPY.generate.depth}</span>
         <select name="depth" value={depth} onChange={(event) => setDepth(event.target.value as Depth)}>
-          {depths.map((item) => <option key={item} value={item}>{item}</option>)}
+          {depths.map((item) => <option key={item} value={item}>{COPY.generate.depths[item] ?? item}</option>)}
         </select>
       </label>
-      <button type="submit" className="btn btn-primary" disabled={pending || !idempotencyKey}>
-        {pending ? COPY.chart.generating : `Generate · ${cost} credits`}
+      <button type="submit" className="btn btn-primary generate-submit" disabled={pending || !idempotencyKey}>
+        {pending ? COPY.chart.generating : `${COPY.generate.button} · ${cost} ${cost === 1 ? "credit" : "credits"}`}
       </button>
-      <p className="generate-note">
-        Charged once after the report is stored. Ensure the symbol and timeframe are what you intend.
-      </p>
+      <p className="generate-note">{COPY.generate.note}</p>
       {state.status === "error" ? <p className="field-error generate-error" role="alert">{state.message}</p> : null}
     </form>
   );

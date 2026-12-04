@@ -963,3 +963,18 @@ h2.section-title { font-family: var(--font-serif); font-weight: 400; font-size: 
 .panel.panel-dark .billing-stats .big { color: var(--ink); }
 .panel.panel-dark .billing-stats .big small { color: var(--mute); }
 .panel.panel-dark .meter { background: var(--border); }
+
+/* Generate row on the chart page. */
+.generate-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 16px; margin: 0 0 var(--space-5); padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.generate-field { display: flex; flex-direction: column; gap: 6px; flex: 0 1 180px; min-width: 140px; }
+.generate-field > span { font-family: var(--font-mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--mute); }
+.generate-field select { width: 100%; min-height: 42px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); font-size: 14px; }
+.generate-submit { min-height: 42px; padding: 0 18px; justify-content: center; }
+.generate-field select:focus-visible, .generate-submit:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.generate-form .generate-note { flex: 1 1 220px; margin: 0; align-self: center; font-size: 11.5px; color: var(--mute); }
+.generate-form .generate-error { flex-basis: 100%; margin: 0; }
+@media (max-width: 600px) {
+  .generate-field { flex: 1 1 calc(50% - 8px); min-width: 0; }
+  .generate-submit { flex: 1 1 100%; }
+  .generate-form .generate-note { flex-basis: 100%; text-align: center; }
+}

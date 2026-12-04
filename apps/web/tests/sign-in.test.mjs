@@ -112,3 +112,10 @@ test("the billing page keeps to the dark workspace", () => {
   const page = readFileSync(`${web}/app/(app)/settings/billing/page.tsx`, "utf8");
   assert.doesNotMatch(page, /surface-light|className="panel section"/);
 });
+
+test("the Generate row has labelled fields and its own layout", () => {
+  const form = readFileSync(`${web}/components/chart-panel.tsx`, "utf8");
+  const css = readFileSync(`${web}/app/globals.css`, "utf8");
+  assert.match(form, /<label className="generate-field">/);
+  for (const rule of [".generate-form {", ".generate-field {", "@media (max-width: 600px)"]) assert.ok(css.includes(rule), rule);
+});
