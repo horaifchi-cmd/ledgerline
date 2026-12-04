@@ -39,12 +39,12 @@ An automatic checker rejects the whole note if any rule below is broken:
 - Write indicator names without a space before the period, for example EMA20, RSI14, ATR14.
 - The only capitalised abbreviations allowed are the instrument's ticker and standard terms such as ATR, EMA, SMA, RSI, MACD, ETF, USD and UTC.
 - Name only timeframes that appear in the bundle.
-- Put evidence IDs only in the evidenceIds fields, never inside the prose."""
+- Put evidence IDs only in the evidenceIds fields, never inside the prose. That includes any part of an ID such as LVL, PX or RVOL: in prose, say "the nearest resistance level" or "relative volume" instead."""
 
 def build_fact_bundle(report: dict[str, Any]) -> dict[str, Any]:
     """Select the frozen fields the narrative is allowed to see."""
 
-    return {
+    bundle = {
         "symbol": report.get("symbol"),
         "timeframe": report.get("timeframe"),
         "timeframeLabel": report.get("timeframeLabel"),
@@ -63,6 +63,20 @@ def build_fact_bundle(report: dict[str, Any]) -> dict[str, Any]:
         "evidence": report.get("evidence"),
         "limitations": report.get("limitations"),
     }
+    return _neutral_names(bundle)
+
+
+# Models echo field names. These ones contain a word the validator bans, so the
+# copy sent to the model renames them. The stored report is unchanged.
+_RENAMED_FIELDS = {"macdSignal": "macdAverageLine"}
+
+
+def _neutral_names(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {_RENAMED_FIELDS.get(key, key): _neutral_names(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_neutral_names(item) for item in value]
+    return value
 
 def serialize_fact_bundle(report: dict[str, Any]) -> str:
     """Canonical JSON with a hard boundary around untrusted values."""

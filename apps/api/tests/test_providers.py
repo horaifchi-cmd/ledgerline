@@ -13,6 +13,7 @@ import pytest
 from app.config import load_settings, settings
 from app.narration import generate_narrative
 from app.narration import provider as provider_module
+from app.narration.prompt import serialize_fact_bundle
 from app.narration.provider import (
     AnthropicProvider,
     OpenAICompatibleProvider,
@@ -150,3 +151,10 @@ def test_provider_selection(monkeypatch: pytest.MonkeyPatch) -> None:
     loaded = load_settings()
     assert loaded.ai_provider == "anthropic"
     assert loaded.ai_monthly_budget_usd == 0.0
+
+
+def test_prompt_copy_renames_banned_field_names_without_touching_the_report() -> None:
+    report = _report()
+    sent = serialize_fact_bundle(report)
+    assert "macdSignal" not in sent and "macdAverageLine" in sent
+    assert report["facts"]["momentum"]["macdSignal"] == 6.0365
