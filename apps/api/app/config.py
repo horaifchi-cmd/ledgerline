@@ -14,6 +14,42 @@ import os
 from dataclasses import dataclass
 from typing import Optional
 
+def load_env_file() -> None:
+    """Load ENV_FILE when the operator names one. Existing variables win.
+
+    Opt-in on purpose: tests and CI never pick up a developer's real keys just
+    because a .env file happens to sit in the working directory.
+    """
+
+    path = os.environ.get("ENV_FILE", "").strip()
+    if not path or not os.path.isfile(path):
+        return
+    with open(path, encoding="utf-8") as handle:
+        for line in handle:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1]
+            if value:
+                os.environ.setdefault(key.strip(), value)
+
+
+def _budget(name: str) -> Optional[float]:
+    """Unset means no budget. A set but unreadable budget blocks all spend."""
+
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return None
+    try:
+        value = float(raw)
+    except ValueError:
+        return 0.0
+    return value if 0 <= value < float("inf") else 0.0
+
+
 def _optional_float(name: str) -> Optional[float]:
     raw = os.environ.get(name, "").strip()
     if not raw:
@@ -23,6 +59,10 @@ def _optional_float(name: str) -> Optional[float]:
     except ValueError:
         return None
     return value if value > 0 else None
+
+AI_PROVIDERS = frozenset({"anthropic", "openai-compatible"})
+AI_EFFORTS = frozenset({"low", "medium", "high"})
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -38,10 +78,12 @@ class Settings:
     ai_input_cost_per_million_usd: Optional[float]
     ai_output_cost_per_million_usd: Optional[float]
     ai_max_cost_usd: Optional[float]
+    ai_monthly_budget_usd: Optional[float]
+    ai_effort: str
 
     @property
     def ai_configured(self) -> bool:
-        return self.ai_provider == "openai-compatible" and bool(self.ai_api_key) and bool(self.ai_model)
+        return self.ai_provider in AI_PROVIDERS and bool(self.ai_api_key) and bool(self.ai_model)
 
 def load_settings() -> Settings:
     origins = tuple(
@@ -52,7 +94,7 @@ def load_settings() -> Settings:
         if origin.strip()
     )
     provider = os.environ.get("AI_PROVIDER", "none").strip().lower() or "none"
-    if provider not in {"none", "openai-compatible"}:
+    if provider != "none" and provider not in AI_PROVIDERS:
         provider = "none"
     try:
         timeout = float(os.environ.get("AI_TIMEOUT_SECONDS", "20"))
@@ -66,6 +108,9 @@ def load_settings() -> Settings:
         max_tokens = 1800
     if max_tokens < 256 or max_tokens > 8192:
         max_tokens = 1800
+    effort = os.environ.get("AI_EFFORT", "low").strip().lower()
+    if effort not in AI_EFFORTS:
+        effort = ""
     return Settings(
         database_url=os.environ.get(
             "DATABASE_URL",
@@ -82,6 +127,10 @@ def load_settings() -> Settings:
         ai_input_cost_per_million_usd=_optional_float("AI_INPUT_COST_PER_MILLION_USD"),
         ai_output_cost_per_million_usd=_optional_float("AI_OUTPUT_COST_PER_MILLION_USD"),
         ai_max_cost_usd=_optional_float("AI_MAX_COST_USD"),
+        ai_monthly_budget_usd=_budget("AI_MONTHLY_BUDGET_USD"),
+        ai_effort=effort,
     )
 
+
+load_env_file()
 settings = load_settings()

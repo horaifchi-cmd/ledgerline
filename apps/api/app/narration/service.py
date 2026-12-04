@@ -14,18 +14,17 @@ from time import monotonic
 from typing import Any
 
 from ..config import Settings, settings as default_settings
+from .budget import SpendGuard
 from .prompt import build_prompts, build_repair_prompt
 from .provider import NarrativeProvider, ProviderError, ProviderResult, provider_from_settings
 from .schema import NARRATIVE_PROMPT_VERSION, NARRATIVE_SCHEMA_VERSION
 from .validate import ValidationIssue, ValidationResult, validate_narrative
 
-FALLBACK_MESSAGES = {
-    "provider_not_configured": "No model provider is configured. The deterministic findings below are complete.",
-    "provider_timeout": "The model provider timed out. The deterministic findings below are complete.",
-    "provider_error": "The model provider was unavailable. The deterministic findings below are complete.",
-    "validation_failed": "The model output failed evidence and numeric checks. The deterministic findings below are complete.",
-    "cost_ceiling": "The model request exceeded the configured cost ceiling. The deterministic findings below are complete.",
-}
+# Readers see one calm sentence; the reason code keeps the cause for operators.
+UNAVAILABLE_MESSAGE = (
+    "The written summary isn't available for this report. Every finding below is complete and cited."
+)
+
 
 @dataclass(frozen=True)
 class NarrationResult:
@@ -49,6 +48,7 @@ def generate_narrative(
     *,
     provider: NarrativeProvider | None = None,
     settings: Settings | None = None,
+    guard: SpendGuard | None = None,
 ) -> NarrationResult:
     config = settings or default_settings
     if provider is None:
@@ -57,6 +57,11 @@ def generate_narrative(
     model_name = getattr(provider, "model", None) or (config.ai_model or None)
     if provider is None:
         return NarrationResult(_unavailable("provider_not_configured", model_name, 0, 0, None, None, skipped=True))
+    if guard is None:
+        guard = SpendGuard(config)
+    blocked = guard.blocked()
+    if blocked:
+        return NarrationResult(_unavailable(blocked, model_name, 0, 0, None, None, skipped=True))
 
     system, user = build_prompts(report)
     started = monotonic()
@@ -66,8 +71,12 @@ def generate_narrative(
     output_tokens: int | None = None
     costs: list[Decimal] = []
     last_issues: list[ValidationIssue] = []
+    recorded = True
 
     for attempt_index in range(2):
+        # The first attempt was cleared above; a repair is a second billed call.
+        if attempt_index and (not recorded or guard.blocked()):
+            break
         attempts += 1
         prompt = user if attempt_index == 0 else build_repair_prompt(user, [issue.code for issue in last_issues])
         attempt_started = monotonic()
@@ -77,14 +86,15 @@ def generate_narrative(
             latency_ms += int((monotonic() - attempt_started) * 1000)
             code = "provider_timeout" if error.code == "model_timeout" else "provider_error"
             return NarrationResult(
-                _unavailable(code, model_name, attempts, latency_ms, _token_summary(input_tokens, output_tokens), _cost_summary(costs), skipped=False)
+                _unavailable(code, model_name, attempts, latency_ms, _token_summary(input_tokens, output_tokens), _cost_summary(costs), skipped=False, provider=provider.name)
             )
         except Exception:
             latency_ms += int((monotonic() - attempt_started) * 1000)
             return NarrationResult(
-                _unavailable("provider_error", model_name, attempts, latency_ms, _token_summary(input_tokens, output_tokens), _cost_summary(costs), skipped=False)
+                _unavailable("provider_error", model_name, attempts, latency_ms, _token_summary(input_tokens, output_tokens), _cost_summary(costs), skipped=False, provider=provider.name)
             )
 
+        recorded = guard.record(provider.name, completion)
         latency_ms += completion.latency_ms
         input_tokens = _add(input_tokens, completion.input_tokens)
         output_tokens = _add(output_tokens, completion.output_tokens)
@@ -95,7 +105,7 @@ def generate_narrative(
             total = sum(costs, Decimal(0))
             if total > Decimal(str(config.ai_max_cost_usd)):
                 return NarrationResult(
-                    _unavailable("cost_ceiling", completion.model or model_name, attempts, latency_ms, _token_summary(input_tokens, output_tokens), _cost_summary(costs), skipped=False)
+                    _unavailable("cost_ceiling", completion.model or model_name, attempts, latency_ms, _token_summary(input_tokens, output_tokens), _cost_summary(costs), skipped=False, provider=provider.name)
                 )
 
         payload, parse_issues = _parse(completion)
@@ -137,6 +147,7 @@ def generate_narrative(
             _cost_summary(costs),
             issues=last_issues,
             skipped=False,
+            provider=provider.name,
         )
     )
 
@@ -161,19 +172,20 @@ def _unavailable(
     *,
     issues: list[ValidationIssue] | None = None,
     skipped: bool,
+    provider: str = "none",
 ) -> dict[str, Any]:
     return {
         "status": "unavailable",
         "schemaVersion": NARRATIVE_SCHEMA_VERSION,
         "promptVersion": NARRATIVE_PROMPT_VERSION,
-        "provider": "none" if skipped else "openai-compatible",
+        "provider": provider,
         "model": model_name,
         "temperature": 0.1,
         "attempts": attempts,
         "latencyMs": latency_ms,
         "tokens": tokens or {"input": None, "output": None, "total": None},
         "costUsd": cost_usd,
-        "reason": {"code": code, "message": FALLBACK_MESSAGES.get(code, FALLBACK_MESSAGES["provider_error"])},
+        "reason": {"code": code, "message": UNAVAILABLE_MESSAGE},
         "validation": {
             "status": "skipped" if skipped else "failed",
             "issues": [issue.to_dict() for issue in issues or []],

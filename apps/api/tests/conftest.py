@@ -20,6 +20,11 @@ os.environ.setdefault(
     "test-only-session-secret-which-is-long-enough-000000",
 )
 
+# The suite never reaches a vendor, whatever the shell has configured. The live
+# smoke test opts back in explicitly.
+os.environ["AI_PROVIDER"] = "none"
+os.environ.pop("AI_MONTHLY_BUDGET_USD", None)
+
 import uuid
 
 import pytest
