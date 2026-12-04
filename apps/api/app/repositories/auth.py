@@ -8,7 +8,7 @@ import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -37,19 +37,15 @@ class AccountUnavailable(Exception):
     """The address belongs to an account that may not sign in this way."""
 
 
-def _hash(token: str) -> bytes:
-    return hashlib.sha256(token.encode()).digest()
-
-
 def _code_hash(email: str, code: str) -> bytes:
     # Six digits are guessable from a plain hash, so this one is keyed.
     return hmac.new(settings.session_secret.encode(), f"login-code:{email}:{code}".encode(), hashlib.sha256).digest()
 
 
-def issue_token(db: Session, email: str, ip: str, ttl_minutes: int) -> tuple[str, str]:
-    """Return (link token, 6-digit code) for one single-use sign-in."""
+def issue_code(db: Session, email: str, ip: str, ttl_minutes: int) -> str:
+    """Return a new 6-digit code for one single-use sign-in."""
     # Serialise count-then-insert so parallel requests cannot slip past a limit.
-    db.execute(text("SELECT pg_advisory_xact_lock(hashtext('ledgerline:magic-link'))"))
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtext('ledgerline:sign-in-code'))"))
     since = datetime.now(UTC) - timedelta(hours=1)
 
     def count(column, value) -> int:
@@ -58,11 +54,11 @@ def issue_token(db: Session, email: str, ip: str, ttl_minutes: int) -> tuple[str
     if count(LoginToken.email, email) >= PER_EMAIL_PER_HOUR or count(LoginToken.ip, ip) >= PER_IP_PER_HOUR:
         db.rollback()
         raise RateLimited
-    token = secrets.token_urlsafe(32)
     code = f"{secrets.randbelow(1_000_000):06d}"
     db.add(
         LoginToken(
-            token_hash=_hash(token),
+            # The column predates codes; a random value keeps it unique.
+            token_hash=secrets.token_bytes(32),
             code_hash=_code_hash(email, code),
             email=email,
             ip=ip,
@@ -70,21 +66,7 @@ def issue_token(db: Session, email: str, ip: str, ttl_minutes: int) -> tuple[str
         )
     )
     db.commit()
-    return token, code
-
-
-def consume_token(db: Session, token: str) -> str | None:
-    """Spend a token exactly once and return its address, or None."""
-
-    now = datetime.now(UTC)
-    email = db.scalar(
-        update(LoginToken)
-        .where(LoginToken.token_hash == _hash(token), LoginToken.used_at.is_(None), LoginToken.expires_at > now)
-        .values(used_at=now)
-        .returning(LoginToken.email)
-    )
-    db.commit()
-    return email
+    return code
 
 
 def consume_code(db: Session, email: str, code: str) -> bool:

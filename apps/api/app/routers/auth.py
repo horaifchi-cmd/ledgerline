@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..auth import google
-from ..auth.email import EmailError, sender_from_settings
+from ..auth.email import EmailError, delivery, sender_from_settings
 from ..auth.safety import client_ip, safe_next
 from ..config import settings
 from ..db import get_db
@@ -24,7 +24,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 logger = logging.getLogger("ledgerline.auth")
 
 EMAIL = re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$")
-SENT_MESSAGE = "Check your inbox. The link expires in {minutes} minutes."
+SENT_MESSAGE = "Check your inbox. The code expires in {minutes} minutes."
 
 
 class CodeRequest(BaseModel):
@@ -33,9 +33,8 @@ class CodeRequest(BaseModel):
     next: str | None = Field(default=None, max_length=512)
 
 
-class MagicLinkRequest(BaseModel):
+class EmailRequest(BaseModel):
     email: str = Field(max_length=254)
-    next: str | None = Field(default=None, max_length=512)
 
 
 def _secure() -> bool:
@@ -100,24 +99,27 @@ def verify_code(body: CodeRequest, db: Session = Depends(get_db)) -> JSONRespons
     return response
 
 
-@router.post("/magic-link")
-def request_magic_link(body: MagicLinkRequest, request: Request, db: Session = Depends(get_db)) -> dict:
+@router.get("/config")
+def auth_config() -> dict:
+    """What the sign-in page may offer. No secrets."""
+
+    return {"google": settings.google_configured, "demo": settings.demo_enabled, "emailDelivery": delivery(settings)}
+
+
+@router.post("/code/request")
+def request_code(body: EmailRequest, request: Request, db: Session = Depends(get_db)) -> dict:
     email = body.email.strip().lower()
     if not EMAIL.fullmatch(email):
         raise HTTPException(status_code=422, detail={"code": "invalid_email", "message": "Enter a valid email address."})
     try:
         sender = sender_from_settings(settings)
-        token, code = auth_repo.issue_token(db, email, client_ip(request), settings.magic_link_ttl_minutes)
-        query = {"token": token}
-        if safe_next(body.next) != "/":
-            query["next"] = safe_next(body.next)
-        link = f"{settings.app_url}/v1/auth/magic-link/verify?{urlencode(query)}"
-        sender.send_sign_in_link(to=email, link=link, code=code, minutes=settings.magic_link_ttl_minutes)
+        code = auth_repo.issue_code(db, email, client_ip(request), settings.code_ttl_minutes)
+        sender.send_sign_in_code(to=email, code=code, minutes=settings.code_ttl_minutes)
     except auth_repo.RateLimited:
         raise HTTPException(
             status_code=429,
             headers={"Retry-After": "3600"},
-            detail={"code": "rate_limited", "message": "That's a few links already. Please try again in an hour."},
+            detail={"code": "rate_limited", "message": "That's a few codes already. Please try again in an hour."},
         ) from None
     except EmailError as error:
         logger.error("sign-in email not sent: %s", error)
@@ -126,17 +128,8 @@ def request_magic_link(body: MagicLinkRequest, request: Request, db: Session = D
             detail={"code": "email_failed", "message": "We couldn't send the email just now. Please try again."},
         ) from None
     # Identical for known and unknown addresses: nothing here reveals accounts.
-    minutes = settings.magic_link_ttl_minutes
+    minutes = settings.code_ttl_minutes
     return {"ok": True, "expiresInMinutes": minutes, "message": SENT_MESSAGE.format(minutes=minutes)}
-
-
-@router.get("/magic-link/verify")
-def verify_magic_link(token: str = "", next: str | None = None, db: Session = Depends(get_db)) -> RedirectResponse:
-    next_path = safe_next(next)
-    email = auth_repo.consume_token(db, token) if 0 < len(token) <= 200 else None
-    if email is None:
-        return _failed("link_invalid", next_path)
-    return _signed_in(db, next_path, "link_invalid", email=email, provider="email")
 
 
 @router.get("/google/start")

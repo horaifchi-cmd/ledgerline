@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from typing import Optional
+from urllib.parse import urlsplit
 
 def load_env_file() -> None:
     """Load ENV_FILE when the operator names one. Existing variables win.
@@ -91,8 +92,18 @@ class Settings:
     smtp_port: int
     smtp_username: str
     smtp_password: str
-    magic_link_ttl_minutes: int
+    code_ttl_minutes: int
     demo_mode: bool
+
+    @property
+    def is_local(self) -> bool:
+        return urlsplit(self.app_url).hostname in {"127.0.0.1", "localhost"}
+
+    @property
+    def demo_enabled(self) -> bool:
+        """DEMO_MODE counts only on a local address, never on a deployed one."""
+
+        return self.demo_mode and self.is_local
 
     @property
     def google_configured(self) -> bool:
@@ -130,11 +141,11 @@ def load_settings() -> Settings:
         effort = ""
     app_url = (os.environ.get("APP_URL", "").strip() or "http://127.0.0.1:3000").rstrip("/")
     try:
-        link_ttl = int(os.environ.get("MAGIC_LINK_TTL_MINUTES", "15"))
+        code_ttl = int(os.environ.get("SIGN_IN_CODE_TTL_MINUTES", "15"))
     except ValueError:
-        link_ttl = 15
-    if link_ttl < 1 or link_ttl > 60:
-        link_ttl = 15
+        code_ttl = 15
+    if code_ttl < 1 or code_ttl > 60:
+        code_ttl = 15
     try:
         smtp_port = int(os.environ.get("SMTP_PORT", "465"))
     except ValueError:
@@ -152,7 +163,7 @@ def load_settings() -> Settings:
         email_provider=os.environ.get("EMAIL_PROVIDER", "").strip().lower() or "console",
         email_from=os.environ.get("EMAIL_FROM", "").strip(),
         resend_api_key=os.environ.get("RESEND_API_KEY", "").strip(),
-        magic_link_ttl_minutes=link_ttl,
+        code_ttl_minutes=code_ttl,
         demo_mode=os.environ.get("DEMO_MODE", "").strip().lower() == "true",
         database_url=os.environ.get(
             "DATABASE_URL",

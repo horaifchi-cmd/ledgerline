@@ -36,7 +36,7 @@ def current_account(
             status_code=401,
             detail={"code": "unauthorized", "message": "This session is no longer valid."},
         ) from None
-    if account.auth_provider == "demo" and not settings.demo_mode:
+    if account.auth_provider == "demo" and not settings.demo_enabled:
         raise HTTPException(
             status_code=401,
             detail={"code": "unauthorized", "message": "The demo is switched off. Sign in to continue."},

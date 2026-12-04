@@ -5,7 +5,6 @@ from __future__ import annotations
 import base64
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-import hashlib
 import json
 import logging
 import re
@@ -58,23 +57,32 @@ def web() -> TestClient:
     return TestClient(app, follow_redirects=False)
 
 
-def _request(client: TestClient, email: str, **extra):
-    return client.post("/v1/auth/magic-link", json={"email": email, **extra})
+def _request(client: TestClient, email: str):
+    return client.post("/v1/auth/code/request", json={"email": email})
 
 
-def _link(capsys: pytest.CaptureFixture) -> str:
-    found = re.findall(r"(http://127\.0\.0\.1:3000/v1/auth/magic-link/verify\?\S+)", capsys.readouterr().out)
-    assert found
-    url = urlsplit(found[-1])
-    return f"{url.path}?{url.query}"
+def _code(capsys: pytest.CaptureFixture) -> str:
+    return re.findall(r"sign-in code for \S+ \(expires in \d+ min\): (\d{6})", capsys.readouterr().out)[-1]
+
+
+def _verify(web: TestClient, email: str, code: str, **extra):
+    return web.post("/v1/auth/code", json={"email": email, "code": code, **extra})
+
+
+def _sign_in(web: TestClient, capsys, email: str, **extra):
+    assert _request(web, email).status_code == 200
+    return _verify(web, email, _code(capsys), **extra)
+
+
+def _wrong(code: str) -> str:
+    return f"{(int(code) + 1) % 1_000_000:06d}"
 
 
 def test_first_login_creates_one_free_account(web: TestClient, capsys) -> None:
     for attempt in range(2):
-        assert _request(web, "New.Person" + DOMAIN, next="/history").status_code == 200
-        response = web.get(_link(capsys))
-        assert response.status_code == 303, response.text
-        assert response.headers["location"] == "http://127.0.0.1:3000/history"
+        response = _sign_in(web, capsys, "New.Person" + DOMAIN, next="/history")
+        assert response.status_code == 200, response.text
+        assert response.json()["next"] == "/history"
     session = read_session_token(web.cookies.get(SESSION_COOKIE))
     assert session and session.plan == "free" and session.email == "new.person" + DOMAIN
     with SessionLocal() as db:
@@ -92,35 +100,22 @@ def test_first_login_creates_one_free_account(web: TestClient, capsys) -> None:
     assert run.status_code == 201, run.text
 
 
-def test_token_is_single_use(web: TestClient, capsys) -> None:
-    _request(web, "once" + DOMAIN)
-    path = _link(capsys)
-    assert web.get(path).headers["location"] == "http://127.0.0.1:3000/"
-    again = web.get(path)
-    assert again.headers["location"] == "http://127.0.0.1:3000/sign-in?error=link_invalid"
-    assert SESSION_COOKIE not in again.headers.get("set-cookie", "")
-
-
-def test_token_expires_and_is_stored_hashed(web: TestClient, capsys) -> None:
+def test_code_expires_and_is_stored_hashed(web: TestClient, capsys) -> None:
     _request(web, "late" + DOMAIN)
-    path = _link(capsys)
-    token = parse_qs(urlsplit(path).query)["token"][0]
+    code = _code(capsys)
     with SessionLocal() as db:
         row = db.scalar(select(LoginToken))
-        assert bytes(row.token_hash) == hashlib.sha256(token.encode()).digest()
-        assert token.encode() not in bytes(row.token_hash)
-        lifetime = row.expires_at - row.created_at
-        assert timedelta(minutes=14) < lifetime < timedelta(minutes=16)
+        assert code.encode() not in bytes(row.code_hash)
+        assert timedelta(minutes=14) < row.expires_at - row.created_at < timedelta(minutes=16)
         db.execute(update(LoginToken).values(expires_at=datetime.now(UTC) - timedelta(seconds=1)))
         db.commit()
-    assert "error=link_invalid" in web.get(path).headers["location"]
+    assert _verify(web, "late" + DOMAIN, code).status_code == 400
     with SessionLocal() as db:
         assert db.scalar(select(User).where(User.email == "late" + DOMAIN)) is None
 
 
 def test_known_and_unknown_addresses_get_the_same_answer(web: TestClient, capsys) -> None:
-    _request(web, "known" + DOMAIN)
-    web.get(_link(capsys))
+    _sign_in(web, capsys, "known" + DOMAIN)
     known = _request(web, "known" + DOMAIN)
     unknown = _request(web, "unknown" + DOMAIN)
     assert (known.status_code, known.json()) == (unknown.status_code, unknown.json())
@@ -128,7 +123,7 @@ def test_known_and_unknown_addresses_get_the_same_answer(web: TestClient, capsys
         assert db.scalar(select(User).where(User.email == "unknown" + DOMAIN)) is None
 
 
-def test_five_links_per_email_per_hour(web: TestClient) -> None:
+def test_five_codes_per_email_per_hour(web: TestClient) -> None:
     for _ in range(5):
         assert _request(web, "keen" + DOMAIN).status_code == 200
     limited = _request(web, "keen" + DOMAIN)
@@ -136,10 +131,10 @@ def test_five_links_per_email_per_hour(web: TestClient) -> None:
     assert limited.json()["detail"]["code"] == "rate_limited"
 
 
-def test_twenty_links_per_ip_and_only_a_vouched_address_counts(web: TestClient) -> None:
+def test_twenty_codes_per_ip_and_only_a_vouched_address_counts(web: TestClient) -> None:
     def from_ip(index: int, ip: str, proof: str | None = None):
         headers = {"x-ledgerline-client-ip": ip, "x-ledgerline-client-proof": proof or client_ip_proof(ip, settings.session_secret)}
-        return web.post("/v1/auth/magic-link", headers=headers, json={"email": f"p{index}{DOMAIN}"})
+        return web.post("/v1/auth/code/request", headers=headers, json={"email": f"p{index}{DOMAIN}"})
 
     for index in range(20):
         assert from_ip(index, "203.0.113.7").status_code == 200
@@ -164,13 +159,11 @@ def test_demo_account_cannot_be_entered_by_email_or_while_demo_is_off(web: TestC
         db.commit()
     assert web.get("/v1/me").status_code == 401
     web.cookies.clear()
-    _request(web, "demo@ledgerline.local")
-    assert "error=link_invalid" in web.get(_link(capsys)).headers["location"]
+    assert _sign_in(web, capsys, "demo@ledgerline.local").status_code == 400
 
 
 def test_sign_out_clears_the_session(web: TestClient, capsys) -> None:
-    _request(web, "bye" + DOMAIN)
-    web.get(_link(capsys))
+    _sign_in(web, capsys, "bye" + DOMAIN)
     assert web.get("/v1/me").status_code == 200
     assert web.post("/v1/auth/sign-out", headers={"origin": "https://evil.example"}).status_code == 403
     response = web.post("/v1/auth/sign-out", headers={"origin": "http://127.0.0.1:3000"})
@@ -225,8 +218,7 @@ def test_google_sign_in_creates_then_reuses_the_account(web: TestClient, google_
 
 
 def test_google_links_to_an_existing_email_account(web: TestClient, google_on, capsys) -> None:
-    _request(web, "gina" + DOMAIN)
-    web.get(_link(capsys))
+    _sign_in(web, capsys, "gina" + DOMAIN)
     _google(web, google_on)
     with SessionLocal() as db:
         assert db.query(User).filter(User.email == "gina" + DOMAIN).count() == 1
@@ -283,14 +275,40 @@ def test_next_keeps_internal_paths() -> None:
 
 
 def test_access_log_redacts_secrets() -> None:
-    record = logging.LogRecord("uvicorn.access", 20, "", 0, "%s %s", ("GET", "/v1/auth/magic-link/verify?token=abc123&next=/x"), None)
+    record = logging.LogRecord("uvicorn.access", 20, "", 0, "%s %s", ("GET", "/v1/auth/google/callback?code=abc123&next=/x"), None)
     RedactSecrets().filter(record)
     assert "abc123" not in record.getMessage() and "next=/x" in record.getMessage()
 
 
-def test_console_sender_is_refused_outside_local(monkeypatch) -> None:
+def test_console_sender_is_refused_outside_local() -> None:
     with pytest.raises(EmailError):
         sender_from_settings(replace(settings, email_provider="console", app_url="https://app.example"))
+
+
+@pytest.mark.parametrize("provider", ["smtp", "resend"])
+def test_half_configured_email_prints_the_code_locally_and_fails_when_deployed(
+    web: TestClient, capsys, monkeypatch, provider: str
+) -> None:
+    # The reported bug: EMAIL_PROVIDER=smtp with an empty password failed every request.
+    local = replace(settings, email_provider=provider, smtp_password="", resend_api_key="")
+    monkeypatch.setattr(router, "settings", local)
+    assert web.get("/v1/auth/config").json()["emailDelivery"] == "console"
+    assert _sign_in(web, capsys, "fallback" + DOMAIN).status_code == 200
+    monkeypatch.setattr(router, "settings", replace(local, app_url="https://app.example"))
+    failed = _request(web, "deployed" + DOMAIN)
+    assert failed.status_code == 503 and failed.json()["detail"]["code"] == "email_failed"
+
+
+def test_demo_mode_never_applies_to_a_deployed_address() -> None:
+    assert replace(settings, demo_mode=True, app_url="http://127.0.0.1:3000").demo_enabled
+    assert not replace(settings, demo_mode=True, app_url="https://app.example").demo_enabled
+    assert not replace(settings, demo_mode=False).demo_enabled
+
+
+def test_config_reports_what_the_page_may_offer(web: TestClient, monkeypatch) -> None:
+    assert web.get("/v1/auth/config").json() == {"google": False, "demo": False, "emailDelivery": "console"}
+    monkeypatch.setattr(router, "settings", GOOGLE)
+    assert web.get("/v1/auth/config").json()["google"] is True
 
 
 def test_resend_request(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -311,21 +329,10 @@ def test_resend_request(monkeypatch: pytest.MonkeyPatch) -> None:
         return Reply()
 
     monkeypatch.setattr(email_module, "urlopen", fake)
-    ResendSender("re_key", "Ledgerline <hi@example.com>").send_sign_in_link(to="a@b.co", link="https://x/y", code="012345", minutes=15)
+    ResendSender("re_key", "Ledgerline <hi@example.com>").send_sign_in_code(to="a@b.co", code="012345", minutes=15)
     assert seen["url"] == "https://api.resend.com/emails" and seen["auth"] == "Bearer re_key"
-    assert seen["body"]["to"] == ["a@b.co"] and "https://x/y" in seen["body"]["text"]
-
-
-def _code(capsys) -> str:
-    return re.findall(r"sign-in code for \S+: (\d{6})", capsys.readouterr().out)[-1]
-
-
-def _verify(web: TestClient, email: str, code: str, **extra):
-    return web.post("/v1/auth/code", json={"email": email, "code": code, **extra})
-
-
-def _wrong(code: str) -> str:
-    return f"{(int(code) + 1) % 1_000_000:06d}"
+    assert seen["body"]["to"] == ["a@b.co"] and "012345" in seen["body"]["text"]
+    assert "http" not in seen["body"]["text"]
 
 
 def test_asking_for_a_code_does_not_sign_anyone_in(web: TestClient, capsys) -> None:
@@ -338,10 +345,8 @@ def test_asking_for_a_code_does_not_sign_anyone_in(web: TestClient, capsys) -> N
 def test_code_signs_in_once(web: TestClient, capsys) -> None:
     _request(web, "coder" + DOMAIN)
     code = _code(capsys)
-    with SessionLocal() as db:
-        assert code.encode() not in bytes(db.scalar(select(LoginToken)).code_hash)
-    ok = _verify(web, "Coder" + DOMAIN, f"{code[:3]} {code[3:]}", next="/history")
-    assert ok.status_code == 200 and ok.json()["next"] == "/history", ok.text
+    ok = _verify(web, "Coder" + DOMAIN, f"{code[:3]} {code[3:]}", next="//evil.example")
+    assert ok.status_code == 200 and ok.json()["next"] == "/", ok.text
     assert web.get("/v1/me").status_code == 200
     web.cookies.clear()
     assert _verify(web, "coder" + DOMAIN, code).status_code == 400
@@ -390,8 +395,8 @@ def test_smtp_sends_the_code(monkeypatch: pytest.MonkeyPatch) -> None:
     config = replace(settings, email_provider="smtp", smtp_username="me@gmail.com", smtp_password="abcd", email_from="")
     sender = sender_from_settings(config)
     assert isinstance(sender, SmtpSender)
-    sender.send_sign_in_link(to="you@gmail.com", link="https://x/y", code="012345", minutes=15)
+    sender.send_sign_in_code(to="you@gmail.com", code="012345", minutes=15)
     assert seen["server"] == ("smtp.gmail.com", 465) and seen["login"] == ("me@gmail.com", "abcd")
     assert seen["message"]["To"] == "you@gmail.com" and "012345" in seen["message"].get_content()
     with pytest.raises(EmailError):
-        sender_from_settings(replace(config, smtp_password=""))
+        sender_from_settings(replace(config, smtp_password="", app_url="https://app.example"))
