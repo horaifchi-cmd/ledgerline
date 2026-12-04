@@ -6,7 +6,7 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { BANNED_TERMS } from "../../apps/web/lib/banned-terms.mjs";
@@ -211,5 +211,15 @@ test("legal pages are written, public and linked, and no optional script loads u
     const html = await (await fetch(`${WEB}${path}`)).text();
     for (const link of ["/privacy", "/terms", "/risk-disclaimer"]) assert.ok(html.includes(`href="${link}"`), `${path} links ${link}`);
     assert.doesNotMatch(html, /<script[^>]+src="https?:\/\//, "no third-party scripts");
+  }
+});
+
+test("nothing secret reaches the files the browser downloads", () => {
+  const folder = `${root}/apps/web/.next/static`;
+  const files = readdirSync(folder, { recursive: true }).filter((name) => String(name).endsWith(".js"));
+  assert.ok(files.length > 3);
+  const bundle = files.map((name) => readFileSync(`${folder}/${name}`, "utf8")).join("\n");
+  for (const needle of [secret, "SESSION_SECRET", "RESEND_API_KEY", "GOOGLE_CLIENT_SECRET", "AI_API_KEY", "DATABASE_URL"]) {
+    assert.ok(!bundle.includes(needle), needle);
   }
 });

@@ -4,8 +4,8 @@ export const COPY = {
     description: "Evidence-based research on selected US stocks and ETFs. No orders, no advice.",
   },
   data: {
-    bannerTitle: "Demo data.",
-    banner: "Prices are sample values for preview, not live market data.",
+    bannerTitle: "Beta ·",
+    banner: "prices are demo data, not live market data",
     chip: "Demo data",
     chipTitle: "Sample prices. No live market data is connected.",
     quoteMeta: "demo data",

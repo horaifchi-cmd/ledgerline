@@ -3,6 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { apiTimeout } from "@/lib/api-timeout.mjs";
 import { clientIpHeaders } from "@/lib/client-ip.mjs";
 import { safeNext } from "@/lib/safe-next.mjs";
 import { CODE_MINUTES } from "@/lib/sign-in-copy.mjs";
@@ -21,7 +22,7 @@ export async function requestSignInCode(_previous: SignInState, formData: FormDa
       headers: { "content-type": "application/json", ...clientIpHeaders(incoming.get("x-forwarded-for")) },
       body: JSON.stringify({ email }),
       cache: "no-store",
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(apiTimeout(20_000)),
     });
     if (response.ok) {
       const body = (await response.json()) as { expiresInMinutes?: number };
@@ -48,7 +49,7 @@ export async function verifySignInCode(_previous: CodeState, formData: FormData)
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ email, code, next: safeNext(String(formData.get("next") ?? "")) }),
       cache: "no-store",
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(apiTimeout(20_000)),
     });
     if (response.status === 400) return { error: "code_invalid" };
     if (!response.ok) return { error: "unavailable" };

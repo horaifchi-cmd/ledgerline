@@ -1,5 +1,6 @@
 import { type NextRequest } from "next/server";
 
+import { apiTimeout } from "@/lib/api-timeout.mjs";
 import { clientIpHeaders } from "@/lib/client-ip.mjs";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +34,7 @@ async function forward(request: NextRequest, context: { params: Promise<{ path: 
       body: request.method === "POST" ? await request.text() : undefined,
       redirect: "manual",
       cache: "no-store",
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(apiTimeout(20_000)),
     });
   } catch {
     return new Response(null, { status: 303, headers: { location: "/sign-in?error=unavailable" } });

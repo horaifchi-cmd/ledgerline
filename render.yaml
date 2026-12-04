@@ -1,0 +1,89 @@
+# Render Blueprint for the beta. See docs/DEPLOY.md before applying it.
+# Secrets are never written here: "sync: false" values are typed into Render.
+envVarGroups:
+  - name: ledgerline-shared
+    envVars:
+      # Signs sessions. Both services must hold the same value.
+      - key: SESSION_SECRET
+        generateValue: true
+
+services:
+  - type: web
+    name: ledgerline-api
+    runtime: python
+    plan: free
+    region: frankfurt
+    autoDeployTrigger: checksPass
+    # Database changes run at build time, so waking from sleep stays quick.
+    buildCommand: cd apps/api && pip install -r requirements.in -c constraints.txt && python -m app.tools.deploy_db
+    startCommand: cd apps/api && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    # Does not touch the database, so checks don't keep it awake.
+    healthCheckPath: /v1/live
+    envVars:
+      - fromGroup: ledgerline-shared
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: WEB_ORIGINS
+        sync: false
+      - key: DEMO_MODE
+        value: "false"
+      - key: EMAIL_PROVIDER
+        value: resend
+      - key: EMAIL_FROM
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: AI_PROVIDER
+        value: openai-compatible
+      - key: AI_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai
+      - key: AI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: AI_API_KEY
+        sync: false
+      # Free tier: review the provider's data-use terms before real users.
+      - key: AI_FREE_TIER
+        value: "true"
+      - key: AI_MONTHLY_REQUEST_LIMIT
+        value: "1000"
+      - key: AI_MONTHLY_BUDGET_USD
+        value: "30"
+      - key: AI_MAX_COST_USD
+        value: "0.10"
+      - key: AI_TIMEOUT_SECONDS
+        value: "70"
+      - key: AI_MAX_OUTPUT_TOKENS
+        value: "4000"
+
+  - type: web
+    name: ledgerline-web
+    runtime: node
+    plan: free
+    region: frankfurt
+    autoDeployTrigger: checksPass
+    buildCommand: npm --prefix apps/web ci && npm --prefix apps/web run build
+    startCommand: cd apps/web && npx next start -H 0.0.0.0 -p $PORT
+    healthCheckPath: /robots.txt
+    envVars:
+      - fromGroup: ledgerline-shared
+      - key: API_URL
+        sync: false
+      - key: APP_URL
+        sync: false
+      # A sleeping API takes about a minute to answer.
+      - key: API_TIMEOUT_MS
+        value: "75000"
+      # Which X-Forwarded-For entry is the visitor, counted from the end.
+      # Verify after the first deploy (docs/DEPLOY.md).
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
+      - key: LEGAL_ENTITY_NAME
+        sync: false
+      - key: LEGAL_CONTACT_EMAIL
+        sync: false
