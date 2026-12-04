@@ -26,7 +26,8 @@ const text = (doc) => [doc.title, doc.intro, ...doc.sections.flatMap((s) => [s.h
 test("the drafts cover what the app does and carry no draft label", () => {
   const privacy = text(legal.privacyPolicy(legal.operator({})));
   for (const topic of [/email/i, /Google/, /notes/, /IP/, /AI provider/, /cookie/i, /delete your account/i, /passwords/i]) assert.match(privacy, topic);
-  assert.match(privacy, /can't delete your account from inside Ledgerline yet/);
+  assert.match(privacy, /You can delete your account in Settings/);
+  assert.match(privacy, /scrambled fingerprint/);
   const terms = text(legal.termsOfService(legal.operator({})));
   assert.match(terms, /can't place, route or manage orders/);
   assert.match(terms, /advice/);
@@ -38,6 +39,10 @@ test("an operator name and contact appear only when they are set", () => {
   const who = legal.operator({ LEGAL_ENTITY_NAME: "Example SARL", LEGAL_CONTACT_EMAIL: "help@example.test" });
   assert.match(text(legal.privacyPolicy(who)), /Example SARL[\s\S]*help@example\.test/);
   assert.match(text(legal.privacyPolicy(legal.operator({}))), /will be published here before public launch/);
+  for (const doc of [legal.privacyPolicy(who), legal.termsOfService(who), legal.riskDisclaimer(who)]) {
+    assert.equal(doc.contact, "help@example.test");
+    assert.match(text(doc), /help@example\.test/, doc.title);
+  }
 });
 
 test("the repository marks the wording as a draft", () => {

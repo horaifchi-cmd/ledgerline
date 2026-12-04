@@ -33,5 +33,6 @@ await check("demo session refused", `${web}/api/session`, status(404), { method:
 await check("calculator is public", `${web}/tools/risk-calculator`, has("Risk calculator", "not investment advice"));
 await check("app pages are protected", `${web}/history`, (r) => (r.headers.get("location")?.includes("/sign-in") ? null : `HTTP ${r.status}`));
 await check("privacy", `${web}/privacy`, has("Privacy Policy"));
+await check("legal contact address is set", `${web}/privacy`, has("mailto:"));
 await check("security headers", `${web}/sign-in`, (r) => (r.headers.get("strict-transport-security") && r.headers.get("x-frame-options") ? null : "headers missing"));
 process.exit(failed ? 1 : 0);

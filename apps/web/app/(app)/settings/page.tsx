@@ -6,6 +6,7 @@ import { ProfileForm } from "@/components/profile-form";
 import { SignOutButton } from "@/components/sign-out-button";
 import { IconLock } from "@/components/icons";
 import { COPY } from "@/lib/copy";
+import { DeleteAccount } from "@/components/delete-account";
 
 export const metadata = { title: "Settings" };
 
@@ -135,13 +136,11 @@ export default async function SettingsPage() {
       <section className="panel panel-danger section" aria-labelledby="danger-heading">
         <div className="panel-head">
           <div>
-            <h2 id="danger-heading">Delete account</h2>
-            <p className="lede">{COPY.settings.deletion}</p>
+            <h2 id="danger-heading">{COPY.deletion.title}</h2>
+            <p className="lede">{me.user.provider === "demo" ? COPY.deletion.demo : COPY.deletion.lede}</p>
           </div>
-          <button type="button" className="btn btn-sm" disabled title={COPY.settings.deletion}>
-            Delete account
-          </button>
         </div>
+        {me.user.provider === "demo" ? null : <DeleteAccount email={me.user.email} />}
       </section>
     </>
   );

@@ -3,7 +3,7 @@
 // application changes.
 
 export type LegalSection = { heading: string; body?: string[]; points?: string[] };
-export type LegalDoc = { title: string; intro: string; sections: LegalSection[] };
+export type LegalDoc = { title: string; intro: string; sections: LegalSection[]; contact: string | null };
 
 export const LEGAL_UPDATED = "December 4, 2026";
 
@@ -20,6 +20,7 @@ const contactLine = (contact: string | null) =>
 export function privacyPolicy(who = operator()): LegalDoc {
   return {
     title: "Privacy Policy",
+    contact: who.contact,
     intro: `This explains what information Ledgerline handles and why. Ledgerline is run by ${who.name}.`,
     sections: [
       {
@@ -54,7 +55,16 @@ export function privacyPolicy(who = operator()): LegalDoc {
         ],
       },
       { heading: "How long we keep it", body: ["We keep your account information while your account exists. Your plan limits how far back you can see reports; older ones are hidden, not erased. We don't yet delete old sign-in records automatically."] },
-      { heading: "Deleting your account", body: [`You can't delete your account from inside Ledgerline yet. You can ask us to delete it and the personal information tied to it. ${contactLine(who.contact)}`, "Reports can be moved to the trash and restored; that does not erase them."] },
+      {
+        heading: "Deleting your account",
+        body: [
+          "You can delete your account in Settings. This removes your email and name, your settings, watchlist, reports, versions, notes, sign-in records and activity record.",
+          "Credit history entries are kept without your name or email. Until the end of that month we keep a scrambled fingerprint of your address, so monthly free credits can't be reset; it is removed after that.",
+          "Copies in database backups, and records held by the email and AI providers, are not erased at that moment.",
+          `If you can't sign in, ask us to delete it. ${contactLine(who.contact)}`,
+        ],
+      },
+      { heading: "Moving reports to the trash", body: ["Reports can be moved to the trash and restored; that does not erase them."] },
       { heading: "Your choices", body: [`You can ask for a copy of your information, ask us to correct it, or object to how it's used. ${contactLine(who.contact)}`] },
       { heading: "Changes", body: ["If this policy changes in a way that matters, we'll say so on this page and update the date."] },
     ],
@@ -64,6 +74,7 @@ export function privacyPolicy(who = operator()): LegalDoc {
 export function termsOfService(who = operator()): LegalDoc {
   return {
     title: "Terms of Service",
+    contact: who.contact,
     intro: `These terms apply when you use Ledgerline, run by ${who.name}. By using it you agree to them.`,
     sections: [
       { heading: "What Ledgerline is", body: ["A research tool that describes the price structure of selected US-listed stocks and ETFs. It isn't a broker, an adviser or a trading service. It can't place, route or manage orders."] },
@@ -87,9 +98,10 @@ export function termsOfService(who = operator()): LegalDoc {
   };
 }
 
-export function riskDisclaimer(): LegalDoc {
+export function riskDisclaimer(who = operator()): LegalDoc {
   return {
     title: "Risk Disclaimer",
+    contact: who.contact,
     intro: "Trading and investing can lose you money, including all of it. Please read this before relying on anything here.",
     sections: [
       { heading: "Research only", body: ["Ledgerline describes what price data shows. It doesn't predict prices, set targets, estimate probabilities or tell you what to do."] },
@@ -98,6 +110,7 @@ export function riskDisclaimer(): LegalDoc {
       { heading: "The calculator", body: ["Position size arithmetic assumes you can exit at your stop price. Gaps, slippage, fees, halts and borrowed money can make a loss much larger than the figure shown."] },
       { heading: "AI summaries", body: ["An AI system can phrase things badly or misread figures, even after automatic checks."] },
       { heading: "Your responsibility", body: ["Consider your own circumstances, and speak to a licensed professional if you need advice."] },
+      { heading: "Contact", body: [contactLine(who.contact)] },
     ],
   };
 }

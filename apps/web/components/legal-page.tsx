@@ -22,6 +22,7 @@ export function LegalPage({ doc }: { doc: LegalDoc }) {
             {section.points ? <ul>{section.points.map((text) => <li key={text}>{text}</li>)}</ul> : null}
           </section>
         ))}
+        {doc.contact ? <p className="legal-contact">Contact: <a href={`mailto:${doc.contact}`}>{doc.contact}</a></p> : null}
       </main>
       <SiteFooter />
     </div>

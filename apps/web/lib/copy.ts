@@ -95,6 +95,18 @@ export const COPY = {
     atrUnknown: "That ticker isn't one Ledgerline covers, or there isn't enough history for it.",
     atrNote: "Demo data. ATR is the average daily range over 14 bars; presets are distances, not suggestions.",
   },
+  deletion: {
+    title: "Delete account",
+    lede: "Permanently delete your account and your data. This can't be undone.",
+    demo: "The shared demo account can't be deleted.",
+    button: "Delete my account",
+    removes: "This removes your email and name, your settings, watchlist, reports, versions and notes, and signs you out everywhere.",
+    keeps: "Credit history entries stay without your name or email. Until the end of this month we keep a scrambled fingerprint of your address, so monthly free credits can't be reset.",
+    confirmLabel: (email: string) => `Type ${email} to confirm`,
+    confirmButton: "Permanently delete my account",
+    working: "Deleting…",
+    failed: "We couldn't delete your account just now. Nothing was changed.",
+  },
   consent: {
     title: "Cookies",
     body: "We use the cookies needed to sign you in. Analytics and marketing stay off unless you allow them.",
@@ -120,7 +132,6 @@ export const COPY = {
     savedBadge: "Saved",
     dataTitle: "Market data",
     dataLede: "What the prices on this site are.",
-    deletion: "Account deletion isn't available yet.",
     planNote: "Your plan sets these limits.",
   },
 } as const;

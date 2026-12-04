@@ -17,7 +17,7 @@ const python = process.env.E2E_PYTHON ?? (existsSync(venv) ? venv : "python");
 const API = "http://127.0.0.1:8011";
 const WEB = "http://127.0.0.1:3011";
 const secret = "e2e-only-session-secret-which-is-long-enough-000000";
-const shared = { SESSION_SECRET: secret, DEMO_MODE: "false", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", APP_URL: WEB, API_URL: API };
+const shared = { LEGAL_CONTACT_EMAIL: "privacy@ledgerline.test", SESSION_SECRET: secret, DEMO_MODE: "false", GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", APP_URL: WEB, API_URL: API };
 const children = [];
 let apiLog = "";
 
@@ -222,4 +222,33 @@ test("nothing secret reaches the files the browser downloads", () => {
   for (const needle of [secret, "SESSION_SECRET", "RESEND_API_KEY", "GOOGLE_CLIENT_SECRET", "AI_API_KEY", "DATABASE_URL"]) {
     assert.ok(!bundle.includes(needle), needle);
   }
+});
+
+test("legal pages show the contact, and Delete my account really deletes", async () => {
+  for (const path of ["/privacy", "/terms", "/risk-disclaimer"]) {
+    assert.ok((await (await fetch(`${WEB}${path}`)).text()).includes('href="mailto:privacy@ledgerline.test"'), path);
+  }
+  const email = `gone-${Date.now()}@auth-e2e.local`;
+  const page = await (await fetch(`${WEB}/sign-in`)).text();
+  const sent = await (await submit(page, { email })).text();
+  const code = await until(async () => apiLog.match(new RegExp(`sign-in code for ${email} .*?: (\\d{6})`))?.[1], "the code");
+  const cookie = (await submit(sent, { code })).headers.getSetCookie().find((value) => value.startsWith("mi_session=")).split(";")[0];
+  const settings = await (await fetch(`${WEB}/settings`, { headers: { cookie } })).text();
+  assert.match(settings, /Delete my account/);
+
+  const form = [...settings.matchAll(/<form[\s\S]*?<\/form>/g)].map((m) => m[0]).find((html) => html.includes('name="confirm"'));
+  const send = (confirm) => {
+    const body = formBody(form);
+    body.set("confirm", confirm);
+    return fetch(`${WEB}/settings`, { method: "POST", headers: { origin: WEB, cookie }, body, redirect: "manual" });
+  };
+  const wrong = await send("not-me@auth-e2e.local");
+  assert.match(await wrong.text(), /Type your account email exactly/);
+  assert.equal((await fetch(`${API}/v1/me`, { headers: { cookie } })).status, 200);
+
+  const deleted = await send(email);
+  assert.equal(deleted.status, 303);
+  assert.match(deleted.headers.get("location"), /\/sign-in\?error=account_deleted/);
+  assert.equal((await fetch(`${API}/v1/me`, { headers: { cookie } })).status, 401);
+  assert.match(await (await fetch(`${WEB}/sign-in?error=account_deleted`)).text(), /account and its data have been deleted/);
 });
