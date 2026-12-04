@@ -53,7 +53,7 @@ export default async function BillingPage() {
         </div>
       </div>
 
-      <div className="panel section" aria-labelledby="current-heading">
+      <div className="panel panel-dark section" aria-labelledby="current-heading">
         <div className="panel-head">
           <div>
             <h2 id="current-heading">Current period</h2>
@@ -94,7 +94,7 @@ export default async function BillingPage() {
           <IconInfo size={12} /> {COPY.billing.balanceNote}</p>
       </div>
 
-      <div className="panel section" aria-labelledby="ledger-heading">
+      <div className="panel panel-dark section" aria-labelledby="ledger-heading">
         <div className="panel-head">
           <div>
             <h2 id="ledger-heading">{COPY.billing.historyTitle}</h2>
@@ -107,7 +107,7 @@ export default async function BillingPage() {
         </div>
       </div>
 
-      <div className="panel section" aria-labelledby="plans-heading">
+      <div className="panel panel-dark section" aria-labelledby="plans-heading">
         <div className="panel-head">
           <div>
             <h2 id="plans-heading">Plans</h2>

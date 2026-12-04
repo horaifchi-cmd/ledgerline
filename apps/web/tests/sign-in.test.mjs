@@ -107,3 +107,8 @@ test("a forwarded address is vouched for", () => {
   assert.deepEqual(clientIpHeaders(null, "s"), {});
   assert.equal(clientIpHeaders("1.1.1.1, 2.2.2.2", "s")["x-ledgerline-client-ip"], "2.2.2.2");
 });
+
+test("the billing page keeps to the dark workspace", () => {
+  const page = readFileSync(`${web}/app/(app)/settings/billing/page.tsx`, "utf8");
+  assert.doesNotMatch(page, /surface-light|className="panel section"/);
+});

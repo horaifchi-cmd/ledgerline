@@ -952,3 +952,14 @@ h2.section-title { font-family: var(--font-serif); font-weight: 400; font-size: 
  .compare-evidence { grid-template-columns: 1fr; }
  .report-title { font-size: 21px; }
 }
+
+/* Panels in the dark workspace, for pages that should not switch to light cards.
+   Kept last so it wins over the light panel rules above. */
+.panel.panel-dark { background: var(--surface); color: var(--ink); border-color: var(--border); }
+.panel.panel-dark .lede, .panel.panel-dark .label, .panel.panel-dark .meter-head span:first-child { color: var(--mute); opacity: 1; }
+.panel.panel-dark .panel-note { color: var(--mute); border-top-color: var(--border); }
+.panel.panel-dark .billing-stats { background: var(--border); border-color: var(--border); }
+.panel.panel-dark .billing-stats > div { background: var(--surface-raised); }
+.panel.panel-dark .billing-stats .big { color: var(--ink); }
+.panel.panel-dark .billing-stats .big small { color: var(--mute); }
+.panel.panel-dark .meter { background: var(--border); }
