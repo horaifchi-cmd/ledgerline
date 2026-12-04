@@ -35,6 +35,25 @@ class InsufficientCredits(Exception):
 # ledger still carries a unique idempotency key, so a retry can never double-charge.
 _create_lock = threading.Lock()
 
+# One generation per user at a time, so that the replay check, the credit check,
+# the paid model call and the ledger write cannot interleave. Per process; a
+# multi-process deployment needs database reservations (ADR-0005).
+_generation_locks: dict[uuid.UUID, threading.Lock] = {}
+_generation_locks_guard = threading.Lock()
+
+
+def generation_lock(user_id: uuid.UUID) -> threading.Lock:
+    with _generation_locks_guard:
+        return _generation_locks.setdefault(user_id, threading.Lock())
+
+
+def require_credits(db: Session, user_id: uuid.UUID, cost: int) -> None:
+    account = users.load_account(db, user_id)
+    remaining = int(users.usage_summary(db, account)["creditsRemaining"])
+    if remaining < cost:
+        raise InsufficientCredits(remaining=remaining, required=cost)
+
+
 @dataclass(frozen=True)
 class StoredAnalysis:
     analysis: Analysis
@@ -472,6 +491,37 @@ def add_note(
     db.refresh(note)
     return note
 
+def _regeneration_key(user_id: uuid.UUID, analysis_id: uuid.UUID, key: str) -> str:
+    return f"regen:{user_id}:{analysis_id}:{key}"
+
+
+def regeneration_replay(
+    db: Session, user_id: uuid.UUID, analysis_id: uuid.UUID, key: str
+) -> StoredAnalysis | None:
+    """The stored result of an already charged regeneration, if there is one."""
+
+    ledger = db.scalar(
+        select(UsageLedger).where(
+            UsageLedger.user_id == user_id,
+            UsageLedger.kind == "consume",
+            UsageLedger.status == "committed",
+            UsageLedger.idempotency_key == _regeneration_key(user_id, analysis_id, key),
+        )
+    )
+    if ledger is None:
+        return None
+    analysis = db.get(Analysis, ledger.analysis_id)
+    version = db.scalar(
+        select(AnalysisVersion)
+        .where(AnalysisVersion.analysis_id == ledger.analysis_id)
+        .order_by(AnalysisVersion.version.desc())
+        .limit(1)
+    )
+    if analysis is None or version is None:
+        return None
+    return _load(db, analysis, version, idempotent_replay=True)
+
+
 def regenerate(
     db: Session,
     *,
@@ -483,27 +533,11 @@ def regenerate(
     cost: int,
     bundle: AnalysisBundle,
 ) -> StoredAnalysis | None:
-    ledger_key = f"regen:{user_id}:{analysis_id}:{idempotency_key}"
+    ledger_key = _regeneration_key(user_id, analysis_id, idempotency_key)
     with _create_lock:
-        replay_ledger = db.scalar(
-            select(UsageLedger).where(
-                UsageLedger.user_id == user_id,
-                UsageLedger.kind == "consume",
-                UsageLedger.status == "committed",
-                UsageLedger.idempotency_key == ledger_key,
-            )
-        )
-        if replay_ledger is not None:
-            analysis = db.get(Analysis, replay_ledger.analysis_id)
-            version = db.scalar(
-                select(AnalysisVersion)
-                .where(AnalysisVersion.analysis_id == replay_ledger.analysis_id)
-                .order_by(AnalysisVersion.version.desc())
-                .limit(1)
-            )
-            if analysis is None or version is None:
-                return None
-            return _load(db, analysis, version, idempotent_replay=True)
+        replay = regeneration_replay(db, user_id, analysis_id, idempotency_key)
+        if replay is not None:
+            return replay
 
         stored = get_any(db, user_id, analysis_id)
         if stored is None or stored.analysis.deleted_at is not None:
