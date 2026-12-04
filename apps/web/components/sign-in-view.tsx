@@ -1,4 +1,4 @@
-import { errorMessage, LINK_MINUTES } from "../lib/sign-in-copy.mjs";
+import { CODE_MINUTES, errorMessage, NOTICES } from "../lib/sign-in-copy.mjs";
 
 export type SignInState =
   | { status: "idle" }
@@ -12,6 +12,8 @@ type Props = {
   state: SignInState;
   urlError: string | null;
   demo: boolean;
+  google: boolean;
+  localDelivery: boolean;
   demoPending: boolean;
   pending: boolean;
   action?: (formData: FormData) => void;
@@ -22,20 +24,24 @@ type Props = {
 };
 
 /** Presentation only, so every state can be rendered and tested on its own. */
-export function SignInView({ nextPath, state, urlError, demo, demoPending, pending, action, onDemo, codeState, codePending, codeAction }: Props) {
+export function SignInView({ nextPath, state, urlError, demo, demoPending, pending, action, onDemo, codeState, codePending, codeAction, google, localDelivery }: Props) {
   const query = nextPath === "/" ? "" : `?next=${encodeURIComponent(nextPath)}`;
-  const error = errorMessage(state.status === "error" ? state.code : urlError);
+  const errorCode = state.status === "error" ? state.code : urlError;
+  const error = errorMessage(errorCode);
+  const notice = errorCode !== null && NOTICES.has(errorCode);
   const codeError = errorMessage(codeState?.error);
 
   return (
     <div className="auth-card">
-      <div className="kicker">Your workspace</div>
-      <h2 id="auth-heading">{state.status === "sent" ? "Almost there." : "Sign in to Ledgerline."}</h2>
+      <h2 id="auth-heading">{state.status === "sent" ? "Enter your code" : "Sign in or create an account"}</h2>
 
       {state.status === "sent" ? (
         <div>
-          <p role="status">Check your inbox. The link expires in {state.minutes || LINK_MINUTES} minutes.</p>
+          <p role="status">Check your inbox. The code expires in {state.minutes || CODE_MINUTES} minutes.</p>
           <p className="auth-sent-to">{state.email}</p>
+          {localDelivery ? (
+            <p className="auth-notice">Local preview: no email is sent. The code is printed in the server window.</p>
+          ) : null}
           {codeError ? (
             <p className="auth-error" role="alert" id="code-error">{codeError}</p>
           ) : null}
@@ -64,13 +70,19 @@ export function SignInView({ nextPath, state, urlError, demo, demoPending, pendi
       ) : (
         <>
           {error ? (
-            <p className="auth-error" role="alert" id="auth-error">{error}</p>
+            <p className={notice ? "auth-notice" : "auth-error"} role={notice ? "status" : "alert"} id="auth-error">
+              {error}
+            </p>
           ) : null}
-          <a className="btn auth-submit auth-google" href={`/v1/auth/google/start${query}`}>
-            <span className="auth-google-mark" aria-hidden="true">G</span>
-            Continue with Google
-          </a>
-          <div className="auth-hr">or</div>
+          {google ? (
+            <>
+              <a className="btn auth-submit auth-google" href={`/v1/auth/google/start${query}`}>
+                <span className="auth-google-mark" aria-hidden="true">G</span>
+                Continue with Google
+              </a>
+              <div className="auth-hr">or</div>
+            </>
+          ) : null}
           <form action={action}>
             <input type="hidden" name="next" value={nextPath} />
             <label className="auth-label" htmlFor="email">Email address</label>

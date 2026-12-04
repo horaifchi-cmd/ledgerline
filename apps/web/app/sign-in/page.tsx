@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { getMe } from "@/lib/api";
+import { getAuthConfig } from "@/lib/auth-config";
 import { safeNext } from "@/lib/safe-next.mjs";
 import { SignInForm } from "@/components/sign-in-form";
 import { BrandMark } from "@/components/icons";
@@ -18,6 +19,7 @@ export default async function SignInPage({
   // database before bouncing a visitor onward, or a stale cookie becomes a loop.
   const existing = await getMe().catch(() => null);
   if (existing) redirect(nextPath);
+  const config = await getAuthConfig();
   const urlError = typeof params.error === "string" ? params.error : null;
 
   return (
@@ -35,7 +37,13 @@ export default async function SignInPage({
       </section>
 
       <main className="auth-panel" aria-labelledby="auth-heading">
-        <SignInForm nextPath={nextPath} urlError={urlError} demo={process.env.DEMO_MODE === "true"} />
+        <SignInForm
+          nextPath={nextPath}
+          urlError={urlError}
+          demo={config.demo}
+          google={config.google}
+          localDelivery={config.emailDelivery === "console"}
+        />
       </main>
     </div>
   );

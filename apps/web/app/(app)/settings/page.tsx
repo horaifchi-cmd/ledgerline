@@ -8,7 +8,7 @@ import { IconLock } from "@/components/icons";
 
 export const metadata = { title: "Settings" };
 
-const PROVIDERS = { google: "Google", email: "Email link", demo: "Demo" } as const;
+const PROVIDERS = { google: "Google", email: "Email code", demo: "Demo" } as const;
 
 const dateFmt = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",

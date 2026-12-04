@@ -29,7 +29,7 @@ after(() => rmSync(out, { recursive: true, force: true }));
 const render = (props = {}) =>
   renderToStaticMarkup(
     React.createElement(SignInView, {
-      nextPath: "/", state: { status: "idle" }, urlError: null, demo: false, demoPending: false, pending: false, ...props,
+      nextPath: "/", state: { status: "idle" }, urlError: null, demo: false, google: false, localDelivery: false, demoPending: false, pending: false, ...props,
     }),
   ).replaceAll("&#x27;", "'");
 
@@ -46,8 +46,8 @@ test("only the sign-in surface is public", () => {
   for (const path of ["/", "/settings", "/analyses", "/sign-in-x", "/v1/me"]) assert.ok(!isPublicPath(path), path);
 });
 
-test("the default page offers Google and an email link", () => {
-  const html = render({ nextPath: "/history" });
+test("with Google set up, the page offers it and an email code", () => {
+  const html = render({ nextPath: "/history", google: true });
   assert.match(html, /Continue with Google/);
   assert.match(html, /href="\/v1\/auth\/google\/start\?next=%2Fhistory"/);
   assert.match(html, /<label[^>]*for="email"/);
@@ -57,14 +57,31 @@ test("the default page offers Google and an email link", () => {
   assert.doesNotMatch(html, /Try the demo/);
 });
 
+test("without Google the button is hidden and a direct visit gets a calm notice", () => {
+  assert.doesNotMatch(render(), /Continue with Google|auth\/google/);
+  const html = render({ urlError: "google_unavailable" });
+  assert.match(html, /Google sign-in isn't set up yet/);
+  assert.match(html, /role="status"/);
+  assert.doesNotMatch(html, /role="alert"/);
+});
+
 test("the sent state", () => {
-  const html = render({ state: { status: "sent", email: "a@b.co", minutes: 15 } });
-  assert.match(html, /Check your inbox\. The link expires in .*15.* minutes\./s);
-  assert.match(html, /Use a different email/);
+  const sent = { status: "sent", email: "a@b.co", minutes: 15 };
+  const html = render({ state: sent });
+  assert.match(html, /Check your inbox\. The code expires in .*15.* minutes\./s);
   assert.match(html, /autoComplete="one-time-code"/i);
   assert.match(html, /Verify and sign in/);
-  const wrong = render({ state: { status: "sent", email: "a@b.co", minutes: 15 }, codeState: { error: "code_invalid" } });
-  assert.ok(wrong.includes(ERRORS.code_invalid));
+  assert.match(html, /Use a different email/);
+  assert.doesNotMatch(html, /server window/);
+  assert.match(render({ state: sent, localDelivery: true }), /code is printed in the server window/);
+  assert.ok(render({ state: sent, codeState: { error: "code_invalid" } }).includes(ERRORS.code_invalid));
+});
+
+test("the sign-in surface never promises a link", () => {
+  const text = [
+    "app/sign-in/page.tsx", "app/sign-in/actions.ts", "components/sign-in-view.tsx", "lib/sign-in-copy.mjs",
+  ].map((file) => readFileSync(`${web}/${file}`, "utf8")).join("\n");
+  assert.doesNotMatch(text, /sign-in link|magic/i);
 });
 
 test("every error state has friendly copy", () => {

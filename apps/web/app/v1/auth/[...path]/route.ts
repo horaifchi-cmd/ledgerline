@@ -6,8 +6,6 @@ export const dynamic = "force-dynamic";
 
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:8000";
 const ROUTES: Record<string, "GET" | "POST"> = {
-  "magic-link": "POST",
-  "magic-link/verify": "GET",
   "google/start": "GET",
   "google/callback": "GET",
   "sign-out": "POST",

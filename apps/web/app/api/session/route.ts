@@ -6,6 +6,7 @@ import {
   SESSION_MAX_AGE_SECONDS,
   type Session,
 } from "@/lib/session";
+import { getAuthConfig } from "@/lib/auth-config";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,7 @@ export async function GET() {
 
 /** The demo session. Signing out lives at /v1/auth/sign-out. */
 export async function POST(request: NextRequest) {
-  if (process.env.DEMO_MODE !== "true") return NextResponse.json({ error: "not_found" }, { status: 404 });
+  if (!(await getAuthConfig()).demo) return NextResponse.json({ error: "not_found" }, { status: 404 });
   const denied = forbidden(request);
   if (denied) return denied;
 
