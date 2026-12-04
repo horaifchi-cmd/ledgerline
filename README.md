@@ -66,20 +66,22 @@ Run the live test against a test database: the suite writes to `DATABASE_URL`.
 
 ## Sign-in
 
-Google (OpenID Connect with PKCE) or an email carrying a 6-digit code and a
-single-use link; no passwords. Five wrong guesses burn a code. Mail goes through
-`EMAIL_PROVIDER=console`, `resend`, or `smtp` (for example Gmail).
-The first sign-in creates a Free account (5 credits a month, 10 watchlist names,
-1D Basic reports). The browser reaches the API's `/v1/auth/*` routes through the
-web origin, and both end in the same signed session cookie as before. Settings are
-listed in `apps/api/.env.example`. Apply `migrations/0004_auth.sql` and `0005_login_codes.sql` with
-`python -m app.seed_dev`. With `EMAIL_PROVIDER=console` the link prints in the API
-console. The demo account works only with `DEMO_MODE=true` on both services.
+Google (OpenID Connect with PKCE) or a 6-digit code sent by email; no passwords.
+Five wrong guesses burn a code. The first sign-in creates a Free account (5
+credits a month, 10 watchlist names, 1D Basic reports). Sessions are the same
+signed cookie as before. Settings are listed in `apps/api/.env.example`; apply
+migrations `0004` and `0005` with `python -m app.seed_dev`.
+
+- **Local email:** with `EMAIL_PROVIDER=console`, or `smtp`/`resend` with values
+  missing, the code is printed in the API window. A deployed address never does
+  this.
+- **Google:** the button appears only when the client ID and secret are set.
+- **Demo:** `DEMO_MODE=true` on the API adds "Try the demo". It is ignored unless
+  `APP_URL` is a local address.
 
 Before going public: put the web app behind a host that sets `X-Forwarded-For`
-(the per-IP limit depends on it), write the Terms and Privacy pages, and note that
-mail scanners which open links can use up a sign-in link. `npm run build && npm run
-test:e2e` runs the end-to-end sign-in test.
+(the per-IP limit depends on it) and write the Terms and Privacy pages. `npm run
+build && npm run test:e2e` runs the end-to-end sign-in test.
 
 ## Run it locally
 
@@ -116,7 +118,7 @@ cd apps/api && .venv/bin/python -m app.seed_dev
 and verify the same demo cookie.
 
 Open <http://127.0.0.1:3000> and sign in (see Sign-in above). For the demo
-account, set `DEMO_MODE=true` for both services.
+account, set `DEMO_MODE=true` for the API.
 
 The API docs are at <http://127.0.0.1:8000/docs>. Bind both services to
 loopback only.

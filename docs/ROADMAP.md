@@ -164,7 +164,7 @@ configured, so every currently stored report shows the deterministic fallback.
 The scoped copilot answers from the stored evidence index with citations and
 never calls a model.
 
-### Stage A: AI research note — code complete, awaiting owner approval
+### Stage A: AI research note — merged (PR #1)
 
 Native Anthropic and OpenAI-compatible providers, monthly spend guard
 (`ai_spend`), credits checked before any model call, one generation per user at a
@@ -174,6 +174,12 @@ notes passed 9/10 Basic, 8/10 Deep and 3/10 Advanced, with 0, 2 and 7 provider
 errors whose cause was not captured. Estimated cost per report is about USD
 0.004-0.005. Open: confirm token prices and tier, explain the provider errors.
 The Anthropic provider has no live verification.
+
+### Sign-in — in review
+
+Google (shown only when configured) or an emailed 6-digit code, Free plan on
+first login, local-only demo. Not yet verified against real Google or a real mail
+provider. Terms and Privacy are still placeholders.
 
 ### M6: History and notes (1.5 weeks) — shipped in fixture build
 
