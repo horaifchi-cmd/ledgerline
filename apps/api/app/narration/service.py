@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 import json
+import logging
 from time import monotonic
 from typing import Any
 
@@ -19,6 +20,8 @@ from .prompt import build_prompts, build_repair_prompt
 from .provider import NarrativeProvider, ProviderError, ProviderResult, provider_from_settings
 from .schema import NARRATIVE_PROMPT_VERSION, NARRATIVE_SCHEMA_VERSION
 from .validate import ValidationIssue, ValidationResult, validate_narrative
+
+logger = logging.getLogger("ledgerline.narration")
 
 # Readers see one calm sentence; the reason code keeps the cause for operators.
 UNAVAILABLE_MESSAGE = (
@@ -85,11 +88,16 @@ def generate_narrative(
         except ProviderError as error:
             latency_ms += int((monotonic() - attempt_started) * 1000)
             code = "provider_timeout" if error.code == "model_timeout" else "provider_error"
+            logger.warning(
+                "narration call failed on attempt %s: %s%s (provider %s, model %s)",
+                attempts, error.code, f" HTTP {error.status}" if error.status else "", provider.name, model_name,
+            )
             return NarrationResult(
                 _unavailable(code, model_name, attempts, latency_ms, _token_summary(input_tokens, output_tokens), _cost_summary(costs), skipped=False, provider=provider.name)
             )
-        except Exception:
+        except Exception as error:
             latency_ms += int((monotonic() - attempt_started) * 1000)
+            logger.error("narration call failed unexpectedly: %s", type(error).__name__)
             return NarrationResult(
                 _unavailable("provider_error", model_name, attempts, latency_ms, _token_summary(input_tokens, output_tokens), _cost_summary(costs), skipped=False, provider=provider.name)
             )
@@ -136,6 +144,10 @@ def generate_narrative(
         if attempt_index == 1:
             break
 
+    logger.warning(
+        "narration rejected after %s attempt(s): %s (model %s)",
+        attempts, ", ".join(sorted({issue.code for issue in last_issues})) or "unknown", model_name,
+    )
     total_latency = latency_ms or int((monotonic() - started) * 1000)
     return NarrationResult(
         _unavailable(
