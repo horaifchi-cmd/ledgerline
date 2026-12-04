@@ -51,6 +51,28 @@ def _budget(name: str) -> Optional[float]:
     return value if 0 <= value < float("inf") else 0.0
 
 
+def _rate(name: str) -> Optional[float]:
+    """A per-token price. 0 is a real price (free); empty or unreadable is unknown."""
+
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return None
+    try:
+        value = float(raw)
+    except ValueError:
+        return None
+    return value if 0 <= value < float("inf") else None
+
+
+def _request_limit(free_tier: bool) -> Optional[int]:
+    """Model calls allowed per month. Set but unreadable blocks all calls."""
+
+    raw = os.environ.get("AI_MONTHLY_REQUEST_LIMIT", "").strip()
+    if not raw:
+        return FREE_TIER_DEFAULT_REQUESTS if free_tier else None
+    return int(raw) if raw.isascii() and raw.isdigit() else 0
+
+
 def _optional_float(name: str) -> Optional[float]:
     raw = os.environ.get(name, "").strip()
     if not raw:
@@ -63,6 +85,8 @@ def _optional_float(name: str) -> Optional[float]:
 
 AI_PROVIDERS = frozenset({"anthropic", "openai-compatible"})
 AI_EFFORTS = frozenset({"low", "medium", "high"})
+# Our own ceiling, not any provider's published quota.
+FREE_TIER_DEFAULT_REQUESTS = 1000
 
 
 @dataclass(frozen=True)
@@ -81,6 +105,8 @@ class Settings:
     ai_max_cost_usd: Optional[float]
     ai_monthly_budget_usd: Optional[float]
     ai_effort: str
+    ai_free_tier: bool
+    ai_monthly_request_limit: Optional[int]
     app_url: str
     google_client_id: str
     google_client_secret: str
@@ -150,6 +176,7 @@ def load_settings() -> Settings:
         smtp_port = int(os.environ.get("SMTP_PORT", "465"))
     except ValueError:
         smtp_port = 465
+    free_tier = os.environ.get("AI_FREE_TIER", "").strip().lower() == "true"
     return Settings(
         smtp_host=os.environ.get("SMTP_HOST", "").strip() or "smtp.gmail.com",
         smtp_port=smtp_port,
@@ -177,8 +204,10 @@ def load_settings() -> Settings:
         ai_model=os.environ.get("AI_MODEL", "").strip(),
         ai_timeout_seconds=timeout,
         ai_max_output_tokens=max_tokens,
-        ai_input_cost_per_million_usd=_optional_float("AI_INPUT_COST_PER_MILLION_USD"),
-        ai_output_cost_per_million_usd=_optional_float("AI_OUTPUT_COST_PER_MILLION_USD"),
+        ai_input_cost_per_million_usd=0.0 if free_tier else _rate("AI_INPUT_COST_PER_MILLION_USD"),
+        ai_output_cost_per_million_usd=0.0 if free_tier else _rate("AI_OUTPUT_COST_PER_MILLION_USD"),
+        ai_free_tier=free_tier,
+        ai_monthly_request_limit=_request_limit(free_tier),
         ai_max_cost_usd=_optional_float("AI_MAX_COST_USD"),
         ai_monthly_budget_usd=_budget("AI_MONTHLY_BUDGET_USD"),
         ai_effort=effort,

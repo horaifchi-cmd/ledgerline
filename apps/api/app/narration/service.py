@@ -64,7 +64,7 @@ def generate_narrative(
         guard = SpendGuard(config)
     blocked = guard.blocked()
     if blocked:
-        return NarrationResult(_unavailable(blocked, model_name, 0, 0, None, None, skipped=True))
+        return NarrationResult(_unavailable(blocked, model_name, 0, 0, None, None, skipped=True, provider=provider.name))
 
     system, user = build_prompts(report)
     started = monotonic()
@@ -88,6 +88,7 @@ def generate_narrative(
         except ProviderError as error:
             latency_ms += int((monotonic() - attempt_started) * 1000)
             code = "provider_timeout" if error.code == "model_timeout" else "provider_error"
+            guard.record_failure(provider.name, str(model_name))
             logger.warning(
                 "narration call failed on attempt %s: %s%s (provider %s, model %s)",
                 attempts, error.code, f" HTTP {error.status}" if error.status else "", provider.name, model_name,
@@ -98,6 +99,7 @@ def generate_narrative(
         except Exception as error:
             latency_ms += int((monotonic() - attempt_started) * 1000)
             logger.error("narration call failed unexpectedly: %s", type(error).__name__)
+            guard.record_failure(provider.name, str(model_name))
             return NarrationResult(
                 _unavailable("provider_error", model_name, attempts, latency_ms, _token_summary(input_tokens, output_tokens), _cost_summary(costs), skipped=False, provider=provider.name)
             )
