@@ -164,6 +164,13 @@ configured, so every currently stored report shows the deterministic fallback.
 The scoped copilot answers from the stored evidence index with citations and
 never calls a model.
 
+### Stage A: AI research note — code complete, live verification pending
+
+Native Anthropic provider, monthly spend guard (`ai_spend`), credits checked
+before any model call, one generation per user at a time, demo-only
+`app.tools.narrate_version`, and `app.tools.measure_narration` for cost and pass
+rate. Open: a real API key, the live smoke test, and measured tokens and cost.
+
 ### M6: History and notes (1.5 weeks) — shipped in fixture build
 
 Objective: continuity and trust.
