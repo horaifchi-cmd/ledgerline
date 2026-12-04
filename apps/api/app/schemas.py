@@ -22,6 +22,8 @@ class InstrumentOut(BaseModel):
     industry: str | None = None
     currency: str
     price: float | None = None
+    previousClose: float | None = None
+    quoteAsOf: datetime | None = None
     changePct: float | None = None
     marketCap: float | None = None
     avgVolume: int | None = None
@@ -31,10 +33,12 @@ class InstrumentOut(BaseModel):
     selectable: bool = False
 
     @classmethod
-    def from_row(cls, row: object) -> InstrumentOut:
-        from .quotes import quote_for
+    def from_row(cls, row: object, quote: object | None) -> InstrumentOut:
+        """quote comes from quotes.latest_quotes: the single source for prices."""
 
-        quote = quote_for(row.symbol)
+        from .quotes import reference_for
+
+        reference = reference_for(row.symbol)
         return cls(
             symbol=row.symbol,
             name=row.name,
@@ -44,8 +48,10 @@ class InstrumentOut(BaseModel):
             industry=row.industry,
             currency=row.currency,
             price=quote.price if quote else None,
+            previousClose=quote.previous_close if quote else None,
             changePct=quote.change_pct if quote else None,
-            marketCap=quote.market_cap if quote else None,
+            quoteAsOf=quote.as_of if quote else None,
+            marketCap=reference.market_cap if reference and quote else None,
             avgVolume=quote.avg_volume if quote else None,
             dataStatus="fixture" if quote else "unavailable",
             provider="fixture" if quote else "none",

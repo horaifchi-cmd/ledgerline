@@ -18,6 +18,7 @@ from ..dependencies import CurrentAccount, current_account
 from ..models import Instrument, Watchlist, WatchlistItem
 from ..repositories import instruments as instrument_repo
 from ..repositories import users
+from ..quotes import latest_quotes
 from ..schemas import InstrumentOut, WatchlistAdd, WatchlistOut, WatchlistReorder, WatchlistRow
 
 router = APIRouter(tags=["watchlist"])
@@ -25,17 +26,19 @@ router = APIRouter(tags=["watchlist"])
 watchlist_bucket = TokenBucket(capacity=60, refill_per_second=1)
 
 
-def _serialize(account: CurrentAccount, watchlist: Watchlist | None) -> WatchlistOut:
+def _serialize(db: Session, account: CurrentAccount, watchlist: Watchlist | None) -> WatchlistOut:
     limit = account.account.entitlement.max_watchlist
     if watchlist is None:
         return WatchlistOut(id="", name="Default", limit=limit, items=[])
+    entries = users.watchlist_items(watchlist)
+    quotes = latest_quotes(db, [instrument.id for _, instrument in entries])
     rows = [
         WatchlistRow(
-            **InstrumentOut.from_row(instrument).model_dump(),
+            **InstrumentOut.from_row(instrument, quotes.get(instrument.id)).model_dump(),
             position=position,
             addedAt=item.created_at,
         )
-        for position, (item, instrument) in enumerate(users.watchlist_items(watchlist))
+        for position, (item, instrument) in enumerate(entries)
     ]
     return WatchlistOut(id=str(watchlist.id), name=watchlist.name, limit=limit, items=rows)
 
@@ -59,7 +62,7 @@ def get_watchlist(
     account: CurrentAccount = Depends(current_account),
     db: Session = Depends(get_db),
 ) -> WatchlistOut:
-    return _serialize(account, _load(db, account, create=False))
+    return _serialize(db, account, _load(db, account, create=False))
 
 
 @router.post("/watchlist/items", response_model=WatchlistOut, status_code=201)
@@ -78,9 +81,7 @@ def add_item(
                 "message": f"{payload.symbol} is not in the supported universe.",
             },
         )
-    from ..quotes import quote_for
-
-    if quote_for(instrument.symbol) is None:
+    if instrument.id not in latest_quotes(db, [instrument.id]):
         raise HTTPException(
             status_code=409,
             detail={
@@ -92,7 +93,7 @@ def add_item(
     assert watchlist is not None
     existing = {item.instrument_id for item in watchlist.items}
     if instrument.id in existing:
-        return _serialize(account, watchlist)
+        return _serialize(db, account, watchlist)
     limit = account.account.entitlement.max_watchlist
     if len(existing) >= limit:
         raise HTTPException(
@@ -118,7 +119,7 @@ def add_item(
         db.rollback()
         db.expire_all()
     refreshed = _load(db, account, create=False)
-    return _serialize(account, refreshed)
+    return _serialize(db, account, refreshed)
 
 
 @router.delete("/watchlist/items/{symbol}", response_model=WatchlistOut)
@@ -148,7 +149,7 @@ def remove_item(
     users.audit(db, account.account.user_id, "watchlist.remove", "instrument", upper)
     db.commit()
     db.expire_all()
-    return _serialize(account, _load(db, account, create=False))
+    return _serialize(db, account, _load(db, account, create=False))
 
 
 @router.put("/watchlist/order", response_model=WatchlistOut)
@@ -190,7 +191,7 @@ def reorder(
     users.audit(db, account.account.user_id, "watchlist.reorder", "watchlist", str(watchlist.id))
     db.commit()
     db.expire_all()
-    return _serialize(account, _load(db, account, create=False))
+    return _serialize(db, account, _load(db, account, create=False))
 
 
 @router.delete("/watchlist/items", response_model=WatchlistOut)
@@ -205,4 +206,4 @@ def clear(
         users.audit(db, account.account.user_id, "watchlist.clear", "watchlist", str(watchlist.id))
         db.commit()
         db.expire_all()
-    return _serialize(account, _load(db, account, create=False))
+    return _serialize(db, account, _load(db, account, create=False))

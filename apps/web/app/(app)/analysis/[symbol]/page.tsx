@@ -148,7 +148,7 @@ export default async function AnalysisPage({ params }: { params: Promise<{ symbo
 
           {daily ? (
             <dl className="fact-strip">
-              <div><dt>Session open</dt><dd className="num">{formatPrice(instrument.price! / (1 + (instrument.changePct ?? 0) / 100))}</dd></div>
+              <div><dt>Previous close</dt><dd className="num">{instrument.previousClose !== null ? formatPrice(instrument.previousClose) : "—"}</dd></div>
               <div><dt>Volume (avg)</dt><dd className="num">{formatVolume(instrument.avgVolume!)}</dd></div>
               <div><dt>Market cap</dt><dd className="num">{instrument.marketCap ? formatCompact(instrument.marketCap) : "—"}</dd></div>
               <div><dt>RSI 14</dt><dd className="num">{daily.rsi.toFixed(1)}</dd></div>

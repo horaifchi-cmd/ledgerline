@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ApiError, compareAnalysis, getAnalysis, getMe, getMeta } from "@/lib/api";
+import { ApiError, compareAnalysis, getAnalysis, getMe, getMeta, getInstrument } from "@/lib/api";
 import { formatPercent, formatPrice, formatTimestamp } from "@/lib/format";
 import type { AnalysisCompare, AnalysisEvidence, AnalysisLevel, AnalysisNarrative } from "@/lib/types";
 import { AnalysisCopilot } from "@/components/analysis-copilot";
@@ -138,9 +138,10 @@ export default async function AnalysisReportPage({
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
   }
-  const [meta, me] = await Promise.all([
+  const [meta, me, instrument] = await Promise.all([
     getMeta().catch(() => null),
     getMe().catch(() => null),
+    getInstrument(analysis.symbol).catch(() => null),
   ]);
   const report = analysis.report;
   const facts = report.facts;
@@ -188,11 +189,25 @@ export default async function AnalysisReportPage({
             Updated {formatTimestamp(analysis.updatedAt)} · created {formatTimestamp(analysis.createdAt)} · {analysis.timeframeLabel} context
           </div>
         </div>
+        {/* The header shows the same latest daily quote as every other screen. */}
         <div className="quote">
-          <span className="px num">{formatPrice(facts.price.last)}</span>
-          <span className={"chg num " + changeTone(facts.price.changePct)}>
-            {formatPercent(facts.price.changePct)}
-          </span>
+          {instrument?.price != null && instrument.changePct !== null ? (
+            <>
+              <span className="px num">{formatPrice(instrument.price)}</span>
+              <span className={"chg num " + changeTone(instrument.changePct)}>{formatPercent(instrument.changePct)}</span>
+              <span className="quote-meta">latest daily close</span>
+              {instrument.price !== facts.price.last || analysis.timeframe !== "1D" ? (
+                <span className="quote-meta">
+                  in this report: {formatPrice(facts.price.last)}, {formatPercent(facts.price.changePct)} on the {analysis.timeframe} bar
+                </span>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <span className="px num">{formatPrice(facts.price.last)}</span>
+              <span className="quote-meta">close when this report was made</span>
+            </>
+          )}
         </div>
         <div className="head-actions">
           <Link href={`/analysis/${analysis.symbol}`} className="btn">Open chart</Link>

@@ -27,7 +27,7 @@ def test_health_reports_database_and_honest_capabilities(client: TestClient) -> 
     assert body["status"] == "ok"
     assert body["database"] == "ok"
     assert body["engineConnected"] is True
-    assert body["engineVersion"] == "1.0.0"
+    assert body["engineVersion"] == "1.0.1"
     assert body["provider"] == "none"
     assert body["instruments"] == 20
 
@@ -36,7 +36,7 @@ def test_meta_carries_disclaimer_and_no_live_claim(client: TestClient) -> None:
     body = client.get("/v1/meta").json()
     assert body["source"] == "fixture"
     assert body["engineConnected"] is True
-    assert body["engineVersion"] == "1.0.0"
+    assert body["engineVersion"] == "1.0.1"
     assert body["universeSize"] == 20
     assert body["provider"]["configured"] is False
     assert body["provider"]["quotes"] is False
@@ -163,7 +163,7 @@ def test_analysis_route_requires_auth_and_returns_a_deterministic_preview(client
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
-    assert body["engineVersion"] == "1.0.0"
+    assert body["engineVersion"] == "1.0.1"
     assert len(body["outputHash"]) == 64
     assert body["sections"]
     assert client.get("/v1/analysis/NOPE").status_code == 404

@@ -13,6 +13,8 @@ export type Instrument = {
   currency: string;
   price: number | null;
   changePct: number | null;
+  previousClose: number | null;
+  quoteAsOf: string | null;
   marketCap: number | null;
   avgVolume: number | null;
   delayed: boolean;
