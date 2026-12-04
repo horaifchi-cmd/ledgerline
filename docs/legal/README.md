@@ -9,18 +9,25 @@ Text: `apps/web/lib/legal.ts`. Pages: `/privacy`, `/terms`, `/risk-disclaimer`.
 ## Needed from the owner
 
 - `LEGAL_ENTITY_NAME` and `LEGAL_CONTACT_EMAIL` (web settings). Without them the
-  pages say the contact address will be published before launch.
+  pages say the contact address will be published before launch. The address is
+  public: use one made for this.
 - Governing law and courts: not written.
 - Whether 18 is the right minimum age (assumed in the Terms).
 - Refund and payment terms, before any paid plan is sold.
 
+## Account deletion
+
+Settings → Delete account removes the person's data. A nameless user row and the
+credit ledger lines remain, plus a keyed fingerprint of the address for the rest of
+the month (`deleted_accounts`; expired rows are removed at the next deletion).
+
 ## What the wording promises that the product does not yet do
 
-- Account deletion is by request only, with no tool behind it. Credit history lines
-  cannot be edited and block deleting a user row, so a procedure that removes or
-  anonymises personal data is needed before the first real request.
 - No data export tool.
-- Old sign-in records (email, IP) are never purged.
+- Sign-in records (email, IP) of accounts that are not deleted are never purged.
+- Fingerprints are purged only when another account is deleted.
+- Backups made with `scripts/backup-db.sh` keep deleted data until you delete the
+  files. Decide how long to keep them.
 
 ## Review again when
 

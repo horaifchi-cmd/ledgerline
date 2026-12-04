@@ -203,11 +203,16 @@ choice that keeps optional scripts off by default, and a local demo-credit tool.
 Hosting options are proposed in `docs/DEPLOY.md`. Payments later: YouCan Pay,
 prepaid, no automatic renewal.
 
-### Beta deployment — prepared, not deployed
+### Beta deployment — setup merged (PRs #10, #11), not deployed
 
 Render and Neon setup in `render.yaml` and `docs/DEPLOY.md`: one-time database
 step without a demo user, startup safety checks, backup and outside-check scripts.
 Rehearsed locally; nothing is live.
+
+### Account deletion and contact — in review
+
+Settings → Delete account (`migrations/0006_account_deletion.sql`). Legal pages
+show `LEGAL_CONTACT_EMAIL` when set; the outside check fails until it is.
 
 ### M6: History and notes (1.5 weeks) — shipped in fixture build
 
