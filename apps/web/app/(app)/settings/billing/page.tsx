@@ -3,32 +3,16 @@ import { formatTimestamp } from "@/lib/format";
 import { Badge, Eyebrow } from "@/components/ui";
 import { IconInfo, IconLock } from "@/components/icons";
 import { COPY } from "@/lib/copy";
+import { PLANS, planFeatures, planPrice } from "@/lib/plans";
 
 export const metadata = { title: "Billing" };
 
-const PLANS = [
-  {
-    id: "free",
-    name: "Free",
-    price: "$0",
-    cadence: "forever",
-    features: ["5 credits / month", "1 timeframe", "10 watchlist names", "30-day history"],
-  },
-  {
-    id: "pro",
-    name: "Pro",
-    price: "$29",
-    cadence: "per month · $24 annual",
-    features: ["60 credits / month", "5 timeframes", "100 watchlist names", "24-month history", "30 copilot messages", "Markdown export"],
-  },
-  {
-    id: "elite",
-    name: "Elite",
-    price: "$79",
-    cadence: "per month · $65 annual",
-    features: ["200 credits / month", "Advanced depth", "500 watchlist names", "36-month history", "150 copilot messages", "Priority support"],
-  },
-];
+const PLAN_CARDS = (["free", "pro", "elite"] as const).map((id) => ({
+  id,
+  name: PLANS[id].name,
+  ...planPrice(id),
+  features: planFeatures(id),
+}));
 
 const resetFmt = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 
@@ -116,7 +100,7 @@ export default async function BillingPage() {
           <Badge tone="warn">{COPY.billing.plansBadge}</Badge>
         </div>
         <div className="plan-grid">
-          {PLANS.map((plan) => {
+          {PLAN_CARDS.map((plan) => {
             const current = plan.id === usage.plan;
             return (
               <div key={plan.id} className={"plan" + (current ? " current" : "")}>

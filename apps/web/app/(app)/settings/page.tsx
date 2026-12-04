@@ -72,7 +72,8 @@ export default async function SettingsPage() {
             <div><dt>Timeframes</dt><dd>{me.entitlements.timeframes.join(" · ")}</dd></div>
             <div><dt>Depths</dt><dd>{me.entitlements.depths.join(" · ")}</dd></div>
             <div><dt>Watchlist</dt><dd>{me.entitlements.maxWatchlist} names</dd></div>
-            <div><dt>History</dt><dd>{me.entitlements.historyMonths} months</dd></div>
+            <div><dt>History</dt><dd>{me.entitlements.historyDays} days</dd></div>
+            <div><dt>Copilot questions</dt><dd>{me.entitlements.copilotMessages} a month</dd></div>
             <div><dt>Export</dt><dd>{me.entitlements.export ? "Included" : "Not included"}</dd></div>
           </dl>
           <p className="panel-note">

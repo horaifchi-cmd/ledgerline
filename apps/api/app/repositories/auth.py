@@ -13,6 +13,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from ..config import settings
+from ..plans import plan_for
 from ..models import Entitlement, LoginToken, Profile, UsageLedger, User
 from . import users
 
@@ -20,12 +21,13 @@ PER_EMAIL_PER_HOUR = 5
 PER_IP_PER_HOUR = 20
 MAX_CODE_ATTEMPTS = 5
 
+_FREE = plan_for("free")
 FREE_PLAN = {
     "plan": "free",
-    "credits_per_period": 5,
-    "max_watchlist": 10,
-    "history_months": 1,
-    "features": {"advancedDepth": False, "export": False, "copilotMessages": 0},
+    "credits_per_period": _FREE.credits,
+    "max_watchlist": _FREE.watchlist,
+    "history_months": _FREE.history_months,
+    "features": {"advancedDepth": _FREE.advanced_depth, "export": _FREE.export},
 }
 
 

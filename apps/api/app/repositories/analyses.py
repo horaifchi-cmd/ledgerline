@@ -17,12 +17,14 @@ from ..models import (
     AnalysisEvidence,
     AnalysisSection,
     AnalysisVersion,
+    AuditLog,
     Entitlement,
     Instrument,
     Note,
     UsageLedger,
     UsageReservation,
 )
+from ..plans import plan_for
 from ..repositories import users
 
 class InsufficientCredits(Exception):
@@ -79,11 +81,43 @@ class AnalysisBundle:
     prompt_version: str | None = None
     model: str | None = None
 
+COPILOT_ACTION = "copilot.answered"
+
+
+def history_cutoff(db: Session, user_id: uuid.UUID) -> datetime:
+    """Reports untouched for longer than the plan's window are hidden, never deleted."""
+
+    entitlement = db.get(Entitlement, user_id)
+    return datetime.now(UTC) - timedelta(days=plan_for(entitlement.plan if entitlement else "free").history_days)
+
+
+def copilot_used(db: Session, user_id: uuid.UUID) -> int:
+    start = datetime.now(UTC).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    return int(
+        db.scalar(
+            select(func.count(AuditLog.id)).where(
+                AuditLog.actor_user_id == user_id, AuditLog.action == COPILOT_ACTION, AuditLog.created_at >= start
+            )
+        )
+        or 0
+    )
+
+
+def record_copilot_question(db: Session, user_id: uuid.UUID, analysis_id: uuid.UUID) -> None:
+    users.audit(db, user_id, COPILOT_ACTION, "analysis", str(analysis_id), {})
+    db.commit()
+
+
 def get(db: Session, user_id: uuid.UUID, analysis_id: uuid.UUID) -> StoredAnalysis | None:
     analysis = db.scalar(
         select(Analysis)
         .options(joinedload(Analysis.instrument))
-        .where(Analysis.id == analysis_id, Analysis.user_id == user_id, Analysis.deleted_at.is_(None))
+        .where(
+            Analysis.id == analysis_id,
+            Analysis.user_id == user_id,
+            Analysis.deleted_at.is_(None),
+            Analysis.updated_at >= history_cutoff(db, user_id),
+        )
     )
     if analysis is None:
         return None
@@ -374,7 +408,7 @@ def history(
     cursor_id: uuid.UUID | None,
     limit: int,
 ) -> tuple[list[tuple[Analysis, int]], bool, int]:
-    filters = [Analysis.user_id == user_id]
+    filters = [Analysis.user_id == user_id, Analysis.updated_at >= history_cutoff(db, user_id)]
     if query:
         pattern = f"%{query}%"
         filters.append(

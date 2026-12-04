@@ -28,6 +28,8 @@ export type Entitlements = {
   creditsPerPeriod: number;
   maxWatchlist: number;
   historyMonths: number;
+  historyDays: number;
+  copilotMessages: number;
   timeframes: Timeframe[];
   depths: Depth[];
   advancedDepth: boolean;
@@ -87,6 +89,8 @@ export type Usage = {
   creditsTotal: number;
   creditsUsed: number;
   creditsRemaining: number;
+  copilotUsed?: number;
+  copilotLimit?: number;
   analysesThisMonth: number;
   resetAt: string;
 };
@@ -262,6 +266,11 @@ export type AnalysisScenario = {
   confirmation: string;
   invalidation: string;
   evidenceIds: string[];
+};
+
+export type AnalysisPreview = {
+  dataAsOf: string | null;
+  report: { facts: { price: { last: number }; volatility: { atr14: number | null } } | null } | null;
 };
 
 export type NarrativeParagraph = {
