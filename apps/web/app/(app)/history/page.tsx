@@ -6,6 +6,7 @@ import { Badge, Eyebrow } from "@/components/ui";
 import { IconArrow, IconChevron, IconLock, IconSearch } from "@/components/icons";
 import { RestoreAnalysisForm } from "@/components/analysis-manage";
 import type { AnalysisHistoryQuery, Depth, Timeframe } from "@/lib/types";
+import { COPY } from "@/lib/copy";
 
 export const metadata = { title: "History" };
 
@@ -88,11 +89,7 @@ export default async function HistoryPage({
           <h1 className="display">
             The research <em>record.</em>
           </h1>
-          <p className="sub">
-            Every saved run and every appended version, searchable by title, symbol, timeframe,
-            depth, or status. Nothing here is a live feed: reports are synthetic fixtures, frozen
-            at the moment they were generated.
-          </p>
+          <p className="sub">{COPY.history.intro}</p>
         </div>
         <div className="archive-count" aria-label={`${history.total} analyses matched`}>
           <span className="label">Matched</span>
@@ -162,7 +159,7 @@ export default async function HistoryPage({
           <div className="foot">Old versions stay viewable and comparable</div>
         </div>
         <div className="stat">
-          <div className="label">Credits committed</div>
+          <div className="label">Credits used</div>
           <div className="value">{usage.creditsUsed} <small>this month</small></div>
           <div className="foot">{usage.creditsRemaining} of {usage.creditsTotal} left on {usage.plan}</div>
         </div>
@@ -246,9 +243,7 @@ export default async function HistoryPage({
           )}
         </div>
         <p className="card-foot">
-          <IconLock size={12} /> Version history, notes, and exports are persisted with each
-          analysis. Trash is reversible and never removes the version record.
-        </p>
+          <IconLock size={12} /> {COPY.history.footnote}</p>
       </div>
     </>
   );

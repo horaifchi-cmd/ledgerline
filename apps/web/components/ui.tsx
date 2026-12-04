@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { COPY } from "@/lib/copy";
 
 export function SampleBanner({ asOf }: { asOf: string }) {
   const time = new Intl.DateTimeFormat("en-US", {
@@ -17,9 +18,7 @@ export function SampleBanner({ asOf }: { asOf: string }) {
         <path d="M12 10v4.5M12 17.2h.01" strokeLinecap="round" />
       </svg>
       <span>
-        <b>Sample data.</b> Every price, level, and reading here is synthetic fixture data for
-        interface development. <span className="sep">—</span> snapshot {time} <span className="sep">—</span>{" "}
-        no licensed market feed is connected yet.
+        <b>{COPY.data.bannerTitle}</b> {COPY.data.banner} <span className="sep">—</span> as of {time}
       </span>
     </div>
   );

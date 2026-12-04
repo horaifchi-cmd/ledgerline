@@ -5,6 +5,7 @@ import { Badge, Eyebrow } from "@/components/ui";
 import { ProfileForm } from "@/components/profile-form";
 import { SignOutButton } from "@/components/sign-out-button";
 import { IconLock } from "@/components/icons";
+import { COPY } from "@/lib/copy";
 
 export const metadata = { title: "Settings" };
 
@@ -65,7 +66,7 @@ export default async function SettingsPage() {
               <h2 id="entitlements-heading">Entitlements</h2>
               <p className="lede">What the account may use right now.</p>
             </div>
-            <Badge>Server-resolved</Badge>
+            
           </div>
           <dl className="panel-rows">
             <div><dt>Timeframes</dt><dd>{me.entitlements.timeframes.join(" · ")}</dd></div>
@@ -75,9 +76,7 @@ export default async function SettingsPage() {
             <div><dt>Export</dt><dd>{me.entitlements.export ? "Included" : "Not included"}</dd></div>
           </dl>
           <p className="panel-note">
-            <IconLock size={12} /> The plan in the cookie is advisory. The database is the
-            authority for plan, limits, and advanced depth.
-          </p>
+            <IconLock size={12} /> {COPY.settings.planNote}</p>
         </section>
       </div>
 
@@ -85,9 +84,9 @@ export default async function SettingsPage() {
         <div className="panel-head">
           <div>
             <h2 id="prefs-heading">Preferences</h2>
-            <p className="lede">Saved to PostgreSQL. Validation runs on both sides; the API is the gate.</p>
+            <p className="lede">{COPY.settings.preferences}</p>
           </div>
-          <Badge tone="up" dot>Persisted</Badge>
+          <Badge tone="up" dot>{COPY.settings.savedBadge}</Badge>
         </div>
         <ProfileForm
           profile={me.profile}
@@ -100,20 +99,17 @@ export default async function SettingsPage() {
         <section className="panel surface-light" aria-labelledby="data-heading">
           <div className="panel-head">
             <div>
-              <h2 id="data-heading">Data & licensing</h2>
-              <p className="lede">The boundary this product cannot cross without a contract.</p>
+              <h2 id="data-heading">{COPY.settings.dataTitle}</h2>
+              <p className="lede">{COPY.settings.dataLede}</p>
             </div>
-            <Badge tone="warn">Open</Badge>
+            <Badge tone="warn">{COPY.data.chip}</Badge>
           </div>
           <dl className="panel-rows">
-            <div><dt>Market data</dt><dd>{meta.provider.configured ? meta.provider.name : "None connected"}</dd></div>
-            <div><dt>Quotes</dt><dd>{meta.provider.quotes ? "Delayed sample" : "Unavailable"}</dd></div>
-            <div><dt>Fixture snapshot</dt><dd>{dateFmt.format(new Date(meta.asOf))}</dd></div>
-            <div><dt>Coverage</dt><dd>US-listed stocks and ETFs</dd></div>
-            <div><dt>Redistribution</dt><dd>No display rights secured</dd></div>
+            <div><dt>Prices as of</dt><dd>{dateFmt.format(new Date(meta.asOf))}</dd></div>
+            <div><dt>Coverage</dt><dd>Selected US-listed stocks and ETFs</dd></div>
           </dl>
           <p className="panel-note">
-            <IconLock size={12} /> {meta.provider.note}
+            <IconLock size={12} /> {COPY.data.banner}
           </p>
         </section>
 
@@ -139,12 +135,9 @@ export default async function SettingsPage() {
         <div className="panel-head">
           <div>
             <h2 id="danger-heading">Delete account</h2>
-            <p className="lede">
-              Not available in the demo. Deletion will cancel the subscription first, then remove
-              data on a published schedule with a receipt.
-            </p>
+            <p className="lede">{COPY.settings.deletion}</p>
           </div>
-          <button type="button" className="btn btn-sm" disabled title="Account deletion ships with billing (M7)">
+          <button type="button" className="btn btn-sm" disabled title={COPY.settings.deletion}>
             Delete account
           </button>
         </div>

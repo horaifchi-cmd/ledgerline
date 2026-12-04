@@ -5,6 +5,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { askCopilotAction, type CopilotState } from "@/app/actions";
 import { IconSpark } from "@/components/icons";
 import { Badge } from "@/components/ui";
+import { COPY } from "@/lib/copy";
 
 const INITIAL: CopilotState = { status: "idle", answer: null, message: "" };
 
@@ -36,14 +37,10 @@ export function AnalysisCopilot({ analysisId }: { analysisId: string }) {
         <h2 id="copilot-heading">Evidence copilot</h2>
         <span className="label">Scoped to this stored analysis</span>
         <div className="grow" />
-        <Badge tone="warn">No model call</Badge>
+        <Badge>{COPY.copilot.badge}</Badge>
       </div>
       <div className="card-body copilot-body">
-        <p className="copilot-intro">
-          Ask about the facts in this report. Answers quote the deterministic sections and cite only
-          evidence ids stored with this version. The copilot does not answer general market questions,
-          give advice, or produce a target or probability.
-        </p>
+        <p className="copilot-intro">{COPY.copilot.intro}</p>
 
         <div className="copilot-suggestions" aria-label="Suggested questions">
           {SUGGESTIONS.map((suggestion) => (
@@ -77,7 +74,7 @@ export function AnalysisCopilot({ analysisId }: { analysisId: string }) {
             required
           />
           <div className="copilot-actions">
-            <span className="field-note">{question.length}/300 · synthetic evidence only</span>
+            <span className="field-note">{question.length}/300 · {COPY.copilot.counter}</span>
             <div className="grow" />
             <button type="submit" className="btn btn-primary" disabled={pending}>
               {pending ? "Reading report..." : "Ask copilot"}

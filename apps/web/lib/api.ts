@@ -308,7 +308,7 @@ export function userMessage(error: unknown): string {
     case "question_invalid":
     return "Ask a plain-text question of 3–300 characters about this stored analysis.";
   case "report_unavailable":
-    return "That stored analysis has no deterministic sections to answer from.";
+    return "That report has no findings to answer from.";
   case "idempotency_key_required":
       return "The run request was missing its retry key. Nothing changed.";
     case "timeframe_not_entitled":

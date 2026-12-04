@@ -107,7 +107,7 @@ export function CommandPalette({
         <ul className="palette-list" id="palette-results" role="listbox" ref={listRef}>
           {results.length === 0 ? (
             <li className="palette-empty" role="presentation">
-              No fixture instrument matches “{query.trim()}”.
+              No stock or ETF matches “{query.trim()}”.
             </li>
           ) : (
             results.map((instrument, index) => (

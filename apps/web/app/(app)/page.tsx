@@ -1,10 +1,11 @@
 import Link from "next/link";
 
-import { getAnalyses, getInstrument, getMe, getMeta, getUsage, getWatchlist } from "@/lib/api";
+import { getAnalyses, getInstruments, getMe, getMeta, getUsage, getWatchlist } from "@/lib/api";
 import { formatPercent, formatPrice, formatTimestamp, formatVolume } from "@/lib/format";
 import { Badge, Eyebrow } from "@/components/ui";
 import { IconArrow, IconChart, IconChevron, IconLock, IconSearch } from "@/components/icons";
 import { WatchlistMover, WatchlistToggle } from "@/components/watchlist-controls";
+import { COPY } from "@/lib/copy";
 
 const dateLine = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
@@ -16,18 +17,19 @@ const dateLine = new Intl.DateTimeFormat("en-US", {
 const depthLabel: Record<string, string> = { basic: "Basic", deep: "Deep", advanced: "Advanced" };
 
 export default async function OverviewPage() {
-  const [me, usage, watchlist, meta, history] = await Promise.all([
+  const [me, usage, watchlist, meta, history, instruments] = await Promise.all([
     getMe(),
     getUsage(),
     getWatchlist(),
     getMeta(),
     getAnalyses(),
+    getInstruments(),
   ]);
 
   const rows = watchlist.items;
-  const recent = await Promise.all(
-    history.items.slice(0, 5).map(async (run) => ({ run, instrument: await getInstrument(run.symbol).catch(() => null) })),
-  );
+  const recent = history.items
+    .slice(0, 5)
+    .map((run) => ({ run, instrument: instruments.find((row) => row.symbol === run.symbol) ?? null }));
   const symbols = rows.map((row) => row.symbol);
   const pctUsed = usage.creditsTotal > 0 ? (usage.creditsUsed / usage.creditsTotal) * 100 : 0;
   const isEmpty = rows.length === 0;
@@ -43,7 +45,7 @@ export default async function OverviewPage() {
           <p className="sub">
             {isEmpty
               ? "Your watchlist is empty. Add a name and the workspace becomes a reading surface: one instrument, one snapshot, one evidence trail."
-              : `${rows.length} ${rows.length === 1 ? "instrument" : "instruments"} tracked. Every figure carries its source; quotes are synthetic until a licensed feed is connected.`}
+              : `${rows.length} ${rows.length === 1 ? "instrument" : "instruments"} tracked. ${COPY.home.tracked}`}
           </p>
         </div>
         <div className="head-actions">
@@ -79,7 +81,7 @@ export default async function OverviewPage() {
           <div className="value">
             {usage.analysesThisMonth} <small>runs</small>
           </div>
-          <div className="foot">{usage.creditsUsed} credits committed</div>
+          <div className="foot">{usage.creditsUsed} credits used</div>
         </div>
       </div>
 
@@ -113,7 +115,7 @@ export default async function OverviewPage() {
           ) : (
             <table className="table">
               <caption className="visually-hidden">
-                Watchlist. Prices are synthetic sample quotes, not a market feed.
+                Watchlist. Demo data: sample prices, not live market data.
               </caption>
               <thead>
                 <tr>
@@ -166,8 +168,7 @@ export default async function OverviewPage() {
             </table>
           )}
           <p className="card-foot">
-            <span className="badge warn">Sample</span> Quotes are synthetic and marked delayed.
-            {" "}Order is saved server-side; adding is idempotent and never double-counts a name.
+            <span className="badge warn">Demo</span> {COPY.home.watchlistNote}
           </p>
         </section>
 
@@ -197,26 +198,10 @@ export default async function OverviewPage() {
                 <div className="kv"><span>Remaining</span><b>{usage.creditsRemaining}</b></div>
                 <div className="kv"><span>Max watchlist</span><b>{watchlist.limit}</b></div>
               </div>
-              <p className="levels-note">
-                Balances come from an append-only usage ledger. Checkout and invoices are
-                not connected; nothing here can charge a card.
-              </p>
+              <p className="levels-note">{COPY.home.usageNote}</p>
             </div>
           </section>
 
-          <section className="card" aria-labelledby="data-heading">
-            <div className="card-head">
-              <h2 id="data-heading">Data boundary</h2>
-              <div className="grow" />
-              <span className="badge warn">No feed</span>
-            </div>
-            <div className="card-body">
-              <div className="kv"><span>Provider</span><b>{meta.provider.name}</b></div>
-              <div className="kv"><span>Quotes</span><b>{meta.provider.quotes ? "Delayed" : "None"}</b></div>
-              <div className="kv"><span>Engine</span><b>Deterministic · {meta.engineVersion}</b></div>
-              <p className="levels-note">{meta.provider.note}</p>
-            </div>
-          </section>
         </div>
       </div>
 
@@ -230,10 +215,7 @@ export default async function OverviewPage() {
           <section className="card empty-panel" aria-labelledby="recent-empty">
             <div className="empty">
               <div className="big" id="recent-empty">No analyses yet.</div>
-              <p>
-                No analysis has been stored yet. Generate one from a supported instrument;
-                each stored run pins its instrument, timeframe, depth, bars snapshot, and hashes.
-              </p>
+              <p>{COPY.home.recentEmpty}</p>
               <Link href="/search" className="btn btn-sm" style={{ marginTop: 12 }}>
                 Browse instruments
               </Link>
@@ -275,46 +257,25 @@ export default async function OverviewPage() {
         )}
       </section>
 
-      <section className="section" aria-labelledby="build-heading">
+      <section className="section" aria-labelledby="how-heading">
         <div className="section-head">
-          <h2 className="section-title" id="build-heading">What is real in this build</h2>
-          <div className="grow" />
-          <span className="badge">M5</span>
+          <h2 className="section-title" id="how-heading">{COPY.home.how}</h2>
         </div>
         <div className="grid-3">
-          <div className="note-card">
-            <IconLock size={16} />
-            <h3>Reference data</h3>
-            <p>
-              Instruments, watchlists, profiles, and entitlements are stored in PostgreSQL
-              and scoped to your account. Writes are audited.
-            </p>
-          </div>
-          <div className="note-card">
-            <IconChart size={16} />
-            <h3>Deterministic engine</h3>
-            <p>
-              Deterministic rules compute stored reports from synthetic bars. Every fact
-              carries an evidence id. Optional model narration is fail-closed; with no
-              provider configured the deterministic report remains complete.
-            </p>
-          </div>
-          <div className="note-card">
-            <IconLock size={16} />
-            <h3>Narrative & execution</h3>
-            <p>
-              Out of scope. A scoped evidence copilot cites stored facts only. There is no
-              broker connection, no order ticket, and no path from this workspace to a trade.
-            </p>
-          </div>
+          {COPY.home.cards.map((card, index) => (
+            <div className="note-card" key={card.title}>
+              {index === 1 ? <IconChart size={16} /> : <IconLock size={16} />}
+              <h3>{card.title}</h3>
+              <p>{card.body}</p>
+            </div>
+          ))}
         </div>
       </section>
 
       <footer className="provenance">
-        <span><b>Data</b> synthetic sample · {formatTimestamp(meta.asOf)}</span>
-        <span><b>Reference</b> {meta.source} · US-listed stocks and ETFs</span>
-        <span><b>Version</b> M5 · 0.5.0</span>
-        <span style={{ marginLeft: "auto" }}>Research only · not investment advice</span>
+        <span><b>Prices</b> {COPY.data.chip.toLowerCase()} · {formatTimestamp(meta.asOf)}</span>
+        <span><b>Coverage</b> selected US stocks and ETFs</span>
+        <span style={{ marginLeft: "auto" }}>{COPY.research}</span>
       </footer>
     </>
   );

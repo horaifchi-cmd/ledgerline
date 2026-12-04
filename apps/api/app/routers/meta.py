@@ -17,8 +17,7 @@ from ..schemas import MetaOut, ProviderStateOut
 router = APIRouter(tags=["meta"])
 
 DISCLAIMER = (
-    "Synthetic fixture data for interface development. Not live market data, "
-    "not a recommendation, and not investment advice."
+    "Demo data. Not live market data, not a recommendation, and not investment advice."
 )
 
 
@@ -28,7 +27,7 @@ def meta(db: Session = Depends(get_db)) -> MetaOut:
     return MetaOut(
         asOf=fixture_as_of(),
         source="fixture",
-        label="Synthetic sample",
+        label="Demo data",
         disclaimer=DISCLAIMER,
         engineConnected=True,
         engineVersion=ENGINE_VERSION,

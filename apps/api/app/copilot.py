@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from .readers import plain
+
 HTML = re.compile(r"<[^>]+>|javascript:|data:text/html", re.IGNORECASE)
 ADVICE = re.compile(
     r"\b(?:should i|buy|sell|short|long|price target|target price|forecast|predict|guarantee|guaranteed|probability|chance)\b",
@@ -57,8 +59,8 @@ def answer_analysis_question(report: dict[str, Any], question: str) -> dict[str,
     if ADVICE.search(lowered):
         return _answer(
             "out_of_scope",
-            "This copilot is scoped to the stored synthetic research report. It does not give "
-            "advice, price targets, probabilities, forecasts, or execution instructions. "
+            "I can only answer from this report. I don't give advice, price targets, "
+            "probabilities, forecasts, or execution instructions. "
             f"It can explain {SUPPORTED}.",
             [],
             report,
@@ -77,13 +79,12 @@ def answer_analysis_question(report: dict[str, Any], question: str) -> dict[str,
     if section is None or not str(section.get("body") or "").strip():
         return _answer(
             intent,
-            "That section is not available in this stored analysis. The deterministic report "
-            "does not fill missing evidence with prose.",
+            "That part isn't available in this report, and I won't fill the gap with guesses.",
             [],
             report,
         )
     evidence_ids = _filter_evidence(report, section.get("evidenceIds") or [])
-    return _answer(intent, str(section["body"]), evidence_ids, report)
+    return _answer(intent, plain(str(section["body"])), evidence_ids, report)
 
 def _intent(lowered: str) -> str | None:
     for intent, keywords in INTENT_KEYWORDS:
@@ -106,7 +107,7 @@ def _filter_evidence(report: dict[str, Any], ids: list[Any]) -> list[str]:
     return [str(item) for item in ids if str(item) in known]
 
 def _answer(intent: str, text: str, evidence_ids: list[str], report: dict[str, Any]) -> dict[str, Any]:
-    limitations = [str(item) for item in (report.get("limitations") or []) if str(item).strip()][:4]
+    limitations = [plain(str(item)) for item in (report.get("limitations") or []) if str(item).strip()][:4]
     return {
         "intent": intent,
         "answer": text,
@@ -115,8 +116,8 @@ def _answer(intent: str, text: str, evidence_ids: list[str], report: dict[str, A
         "mode": "deterministic",
         "provider": "none",
         "disclaimer": (
-            "Synthetic fixture bars, delayed and not licensed. This copilot is not investment "
-            "advice and produces no target, probability, or order."
+            "Demo data, not live market data. Not investment advice: no targets, "
+            "probabilities, or orders."
         ),
     }
 

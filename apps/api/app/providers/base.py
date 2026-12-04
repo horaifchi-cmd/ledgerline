@@ -64,8 +64,7 @@ class UnconfiguredProvider:
             name=self.name,
             capabilities=(),
             note=(
-                "No licensed market-data vendor is connected. Symbol reference data "
-                "is seeded from the checked-in universe; prices and bars are synthetic."
+                "No live market data is connected yet. Prices and bars are demo data."
             ),
             bars="fixture-synthetic",
         )

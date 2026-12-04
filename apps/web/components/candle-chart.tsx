@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { formatPrice } from "@/lib/format";
 import type { Bar, Level } from "@/lib/analysis";
+import { COPY } from "@/lib/copy";
 
 const W = 760;
 const H = 360;
@@ -91,8 +92,7 @@ export function CandleChart({
     symbol +
     " " +
     total +
-    " synthetic " +
-    "candles. Window shows " +
+    " demo candles. Window shows " +
     bars.length +
     " bars from " +
     formatPrice(first.c) +
@@ -330,7 +330,7 @@ export function BarsTable({ bars, totalBars }: { bars: Bar[]; totalBars?: number
       <table>
         <caption className="visually-hidden">
           {rows.length} of {totalBars ?? bars.length} visible OHLCV bars, most recent first.
-          Synthetic sample data.
+          {COPY.data.tableCaption}
         </caption>
         <thead>
           <tr>

@@ -26,6 +26,7 @@ from ..db import get_db
 from ..dependencies import CurrentAccount, current_account
 from ..models import Analysis
 from ..narration import generate_narrative
+from ..readers import plain, plain_values
 from ..repositories import analyses as analysis_repo
 from ..repositories import bars as bars_repo
 from ..repositories import instruments as instrument_repo
@@ -59,8 +60,8 @@ preview_bucket = TokenBucket(capacity=30, refill_per_second=30 / 60)
 copilot_bucket = TokenBucket(capacity=60, refill_per_second=1)
 
 DISCLAIMER = (
-    "Synthetic fixture bars, delayed and not licensed. This is a deterministic "
-    "research report, not a recommendation, forecast, or order instruction."
+    "Demo data, not live market data. This is a research report, not a recommendation, "
+    "forecast, or order instruction."
 )
 
 def _history(user_id, limit: int) -> select:
@@ -280,7 +281,7 @@ def ask_copilot(
         raise HTTPException(status_code=404, detail={"code": "analysis_not_found", "message": "No analysis with that id."})
     report = stored.version.report or {}
     if not report.get("sections"):
-        raise HTTPException(status_code=409, detail={"code": "report_unavailable", "message": "That stored analysis has no deterministic sections."})
+        raise HTTPException(status_code=409, detail={"code": "report_unavailable", "message": "That report has no findings to answer from."})
     try:
         answer = answer_analysis_question(report, body.question)
     except ValueError:
@@ -617,9 +618,9 @@ def preview_analysis(
         reportSchemaVersion=report.payload["schemaVersion"],
         inputHash=report.payload["inputHash"],
         outputHash=report.payload["outputHash"],
-        report=report.payload,
-        sections=_sections(report.payload),
-        evidence=report.payload.get("evidence") or [],
+        report=plain_values(report.payload),
+        sections=_sections(plain_values(report.payload)),
+        evidence=plain_values(report.payload.get("evidence") or []),
         creditsRequired=DEPTH_COST[chosen_depth],
         disclaimer=DISCLAIMER,
     )
@@ -741,7 +742,7 @@ def _markdown(stored: analysis_repo.StoredAnalysis) -> str:
         f"- Input hash: {version.input_hash}",
         f"- Output hash: {version.output_hash or 'unavailable'}",
         "",
-        "## Deterministic summary",
+        "## Summary of findings",
         "",
         f"Regime: {((report.get('regime') or {}).get('label')) or 'unavailable'}",
         f"Alignment: {((report.get('alignment') or {}).get('summary')) or 'unavailable'}",
@@ -751,7 +752,7 @@ def _markdown(stored: analysis_repo.StoredAnalysis) -> str:
         "",
     ]
     for row in stored.sections:
-        lines.extend([f"### {row.title}", "", row.body, "", f"Evidence: {', '.join(row.evidence_ids) or 'none'}", ""])
+        lines.extend([f"### {row.title}", "", plain(row.body), "", f"Evidence: {', '.join(row.evidence_ids) or 'none'}", ""])
     narrative = report.get("narrative") or {}
     if narrative.get("status") == "ok" and (narrative.get("validation") or {}).get("status") == "passed":
         lines.extend(["## AI research note", "", narrative.get("headline", {}).get("text", ""), ""])
@@ -763,7 +764,7 @@ def _markdown(stored: analysis_repo.StoredAnalysis) -> str:
             lines.extend([f"- {note.created_at.isoformat()}: {note.body}", ""])
     lines.extend(["## Evidence", ""])
     for row in stored.evidence:
-        lines.append(f"- {row.evidence_id} ({row.kind}): {json.dumps(row.payload, sort_keys=True, separators=(',', ':'))}")
+        lines.append(f"- {row.evidence_id} ({row.kind}): {json.dumps(plain_values(row.payload), sort_keys=True, separators=(',', ':'))}")
     lines.extend(
         [
             "",
@@ -785,7 +786,7 @@ def _detail(stored: analysis_repo.StoredAnalysis) -> AnalysisDetailOut:
         AnalysisSectionOut(
             key=row.key,
             title=row.title,
-            body=row.body,
+            body=plain(row.body),
             status=report.get("sections", [{}])[row.ordinal].get("status", "ok") if row.ordinal < len(report.get("sections", [])) else "ok",
             evidenceIds=list(row.evidence_ids or []),
             ordinal=row.ordinal,
@@ -796,10 +797,10 @@ def _detail(stored: analysis_repo.StoredAnalysis) -> AnalysisDetailOut:
         AnalysisEvidenceOut(
             id=row.evidence_id,
             type=row.kind,
-            value=row.payload,
-            source=row.source_ref or "bars",
+            value=plain_values(row.payload),
+            source=plain(row.source_ref or "bars"),
             observedAt=row.as_of or analysis.data_as_of or analysis.created_at,
-            quality="synthetic",
+            quality="demo",
         )
         for row in stored.evidence
     ]
@@ -831,7 +832,7 @@ def _detail(stored: analysis_repo.StoredAnalysis) -> AnalysisDetailOut:
         promptVersion=version.prompt_version,
         model=version.model,
         narrativeStatus=(report.get("narrative") or {}).get("status") if isinstance(report, dict) else None,
-        report=report,
+        report=plain_values(report),
         sections=sections,
         evidence=evidence,
         creditsCharged=stored.credits_charged,

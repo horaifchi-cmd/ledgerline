@@ -14,6 +14,7 @@ import {
   zoomWindow,
 } from "@/lib/chart-window.mjs";
 import { formatTimestamp } from "@/lib/format";
+import { COPY, sourceLabel } from "@/lib/copy";
 
 export function ChartPanel({ frames, symbol }: { frames: Frame[]; symbol: string }) {
   const [tf, setTf] = useState<string>(frames[0]?.id ?? "1D");
@@ -88,7 +89,7 @@ export function ChartPanel({ frames, symbol }: { frames: Frame[]; symbol: string
     <section className="card chart-card" aria-labelledby="chart-heading">
       <div className="card-head">
         <h2 id="chart-heading">Price structure</h2>
-        <span className="badge warn">Synthetic</span>
+        <span className="badge warn">Demo</span>
         <span className="badge">Delayed</span>
         {frame.status === "insufficient_history" ? (
           <span className="badge warn">Insufficient history</span>
@@ -169,10 +170,7 @@ export function ChartPanel({ frames, symbol }: { frames: Frame[]; symbol: string
       </p>
 
       {frame.status === "insufficient_history" ? (
-        <p className="chart-insufficient" role="status">
-          Only {bars.length} of the {frame.required} bars required are stored. The chart and
-          table render that window; deterministic reads stay unavailable instead of estimating.
-        </p>
+        <p className="chart-insufficient" role="status">Only {bars.length} of the {frame.required} bars needed are stored. {COPY.chart.tooShort}</p>
       ) : null}
 
       {showTable ? (
@@ -190,7 +188,7 @@ export function ChartPanel({ frames, symbol }: { frames: Frame[]; symbol: string
 
       <div className="chart-note">
         <span>
-          <b>{visible.length}</b> of <b>{bars.length}</b> synthetic candles · <b>{frame.id}</b>
+          <b>{visible.length}</b> of <b>{bars.length}</b> demo candles · <b>{frame.id}</b>
         </span>
         <span>
           Window range <b>{rangeLow.toFixed(2)} – {rangeHigh.toFixed(2)}</b>
@@ -206,7 +204,7 @@ export function ChartPanel({ frames, symbol }: { frames: Frame[]; symbol: string
 
       <div className="chart-provenance">
         <span>
-          <b>{frame.provenance.label}</b> · source {frame.provenance.source}
+          <b>{frame.provenance.label}</b> · source {sourceLabel(frame.provenance.source)}
         </span>
         <span>Adjusted {frame.provenance.adjusted ? "yes" : "no"}</span>
         <span>Delayed · not licensed</span>
@@ -219,10 +217,7 @@ export function ChartPanel({ frames, symbol }: { frames: Frame[]; symbol: string
       </div>
 
       <p className="chart-summary">
-        <b>What this shows.</b> Server-persisted OHLCV bars with close-based SMA 20/50 and
-        evidence levels from the deterministic fixture. Drag or move the pointer to read a
-        bar; use the window controls to pan and zoom. These are synthetic fixtures, not
-        market prices, and no execution path exists.
+        <b>What this shows.</b> {COPY.chart.summary} {COPY.data.footnote}
       </p>
     </section>
   );
@@ -276,7 +271,7 @@ export function GenerateButton({
         </select>
       </label>
       <button type="submit" className="btn btn-primary" disabled={pending || !idempotencyKey}>
-        {pending ? "Running deterministic engine…" : `Generate · ${cost} credits`}
+        {pending ? COPY.chart.generating : `Generate · ${cost} credits`}
       </button>
       <p className="generate-note">
         Charged once after the report is stored. Ensure the symbol and timeframe are what you intend.

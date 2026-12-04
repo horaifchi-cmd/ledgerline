@@ -7,6 +7,7 @@ import { IconChevron, IconSearch, IconX } from "@/components/icons";
 import { Badge } from "@/components/ui";
 import { formatCompact, formatPercent, formatPrice, formatVolume } from "@/lib/format";
 import type { SearchResponse } from "@/lib/types";
+import { COPY } from "@/lib/copy";
 
 type Filter = "all" | "stock" | "etf";
 
@@ -147,7 +148,7 @@ export function SearchClient({ universeSize, asOf }: { universeSize: number; asO
       ) : (
         <table className="table results-table" aria-busy={state.status === "loading"}>
           <caption className="visually-hidden">
-            Search results. Prices are synthetic sample quotes, not a market feed.
+            Search results. {COPY.data.tableCaption}
           </caption>
           <thead>
             <tr>
@@ -209,10 +210,8 @@ export function SearchClient({ universeSize, asOf }: { universeSize: number; asO
       )}
 
       <p className="card-foot">
-        <span className="badge warn">Sample</span> Prices are synthetic and marked delayed;
-        {" "}{universeSize} instruments in the reference universe · snapshot
-        {new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(asOf))}.
-        {" "}Sectors, exchanges, and names come from the database. Press <span className="kbd">⌘K</span> anywhere.
+        <span className="badge warn">Demo</span> {COPY.data.footnote}
+        {" "}{universeSize} stocks and ETFs covered. Press <span className="kbd">⌘K</span> anywhere.
       </p>
     </section>
   );
