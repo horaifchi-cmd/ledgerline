@@ -4,9 +4,11 @@ import { withCurrent, formatZone } from "@/lib/timezones";
 import { Badge, Eyebrow } from "@/components/ui";
 import { ProfileForm } from "@/components/profile-form";
 import { SignOutButton } from "@/components/sign-out-button";
-import { IconInfo, IconLock } from "@/components/icons";
+import { IconLock } from "@/components/icons";
 
 export const metadata = { title: "Settings" };
+
+const PROVIDERS = { google: "Google", email: "Email code", demo: "Demo" } as const;
 
 const dateFmt = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
@@ -21,6 +23,7 @@ export default async function SettingsPage() {
   const [session, me, meta] = await Promise.all([getSession(), getMe(), getMeta()]);
   const expiry = session ? new Date((session.issuedAt + 7 * 24 * 3600) * 1000) : null;
   const plan = me.entitlements.plan;
+  const provider = me.user.provider ? PROVIDERS[me.user.provider] : "—";
 
   return (
     <>
@@ -31,9 +34,8 @@ export default async function SettingsPage() {
             Settings, <em>without surprises.</em>
           </h1>
           <p className="sub">
-            Perspective, not identity. Timezone, timeframe, depth, and risk limits are stored
-            against your account and applied to new analyses. No email is collected, and no
-            preference can place an order.
+            Timezone, timeframe, depth, and risk limits are saved to your account and applied
+            to new analyses. No preference can place an order.
           </p>
         </div>
       </div>
@@ -43,21 +45,18 @@ export default async function SettingsPage() {
           <div className="panel-head">
             <div>
               <h2 id="profile-heading">Profile</h2>
-              <p className="lede">Signed demo identity. No password is stored.</p>
+              <p className="lede">Signed in as {me.user.email}. No password is stored.</p>
             </div>
             <Badge tone="accent">{plan}</Badge>
           </div>
           <dl className="panel-rows">
             <div><dt>Name</dt><dd>{me.user.name ?? "—"}</dd></div>
             <div><dt>Email</dt><dd>{me.user.email}</dd></div>
+            <div><dt>Signed in with</dt><dd>{provider}</dd></div>
             <div><dt>Plan</dt><dd>{plan} · {me.entitlements.creditsPerPeriod} credits / month</dd></div>
             <div><dt>User id</dt><dd className="mono">{me.user.id}</dd></div>
             <div><dt>Timezone</dt><dd>{formatZone(me.profile.timezone)}</dd></div>
           </dl>
-          <p className="panel-note">
-            <IconInfo size={12} /> Identity is a signed, HttpOnly demo session. A real identity
-            provider is a later milestone; this page never asks for a password.
-          </p>
         </section>
 
         <section className="panel surface-light" aria-labelledby="entitlements-heading">
@@ -122,22 +121,16 @@ export default async function SettingsPage() {
           <div className="panel-head">
             <div>
               <h2 id="security-heading">Session & security</h2>
-              <p className="lede">What the current demo session actually is.</p>
+              <p className="lede">This browser’s sign-in.</p>
             </div>
             <Badge tone="up" dot>Signed</Badge>
           </div>
           <dl className="panel-rows">
-            <div><dt>Session</dt><dd className="mono">mi_session · HttpOnly</dd></div>
-            <div><dt>SameSite</dt><dd>Lax</dd></div>
-            <div><dt>Lifetime</dt><dd>7 days</dd></div>
             <div><dt>Expires</dt><dd>{expiry ? dateFmt.format(expiry) : "—"}</dd></div>
-            <div><dt>Provider</dt><dd>Demo stub · no password</dd></div>
+            <div><dt>Provider</dt><dd>{provider}</dd></div>
           </dl>
           <div className="panel-actions">
             <SignOutButton className="btn btn-sm" />
-            <button type="button" className="btn btn-sm" disabled title="Revoke-all arrives with real auth (M1.5)">
-              Sign out everywhere
-            </button>
           </div>
         </section>
       </div>

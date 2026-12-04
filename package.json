@@ -8,6 +8,7 @@
     "start": "npm --prefix apps/web run start",
     "typecheck": "npm --prefix apps/web run typecheck",
     "test:web": "npm --prefix apps/web test",
+    "test:e2e": "node --test tests/e2e/*.test.mjs",
     "test:tokens": "node --test tests/tokens.test.mjs",
     "test:api": "cd apps/api && .venv/bin/python -m pytest -q",
     "test": "npm run test:tokens && npm run test:web && npm run test:api",

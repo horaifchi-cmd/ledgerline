@@ -27,6 +27,7 @@ def _me(account_id: CurrentAccount) -> MeResponse:
             "id": str(account.user_id),
             "email": account.email,
             "name": account.name,
+            "provider": account.auth_provider,
         },
         entitlements=EntitlementsOut(
             plan=entitlement.plan,

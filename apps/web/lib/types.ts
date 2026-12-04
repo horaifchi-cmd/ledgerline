@@ -90,7 +90,7 @@ export type Usage = {
 };
 
 export type Me = {
-  user: { id: string; email: string; name: string | null };
+  user: { id: string; email: string; name: string | null; provider?: "google" | "email" | "demo" | null };
   entitlements: Entitlements;
   profile: Profile;
 };

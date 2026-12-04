@@ -64,6 +64,25 @@ ENV_FILE=.env .venv/bin/python -m app.tools.narrate_version <version_id>  # demo
 
 Run the live test against a test database: the suite writes to `DATABASE_URL`.
 
+## Sign-in
+
+Google (OpenID Connect with PKCE) or a 6-digit code sent by email; no passwords.
+Five wrong guesses burn a code. The first sign-in creates a Free account (5
+credits a month, 10 watchlist names, 1D Basic reports). Sessions are the same
+signed cookie as before. Settings are listed in `apps/api/.env.example`; apply
+migrations `0004` and `0005` with `python -m app.seed_dev`.
+
+- **Local email:** with `EMAIL_PROVIDER=console`, or `smtp`/`resend` with values
+  missing, the code is printed in the API window. A deployed address never does
+  this.
+- **Google:** the button appears only when the client ID and secret are set.
+- **Demo:** `DEMO_MODE=true` on the API adds "Try the demo". It is ignored unless
+  `APP_URL` is a local address.
+
+Before going public: put the web app behind a host that sets `X-Forwarded-For`
+(the per-IP limit depends on it) and write the Terms and Privacy pages. `npm run
+build && npm run test:e2e` runs the end-to-end sign-in test.
+
 ## Run it locally
 
 Requirements: Node 22+, Python 3.12+.
@@ -98,9 +117,8 @@ cd apps/api && .venv/bin/python -m app.seed_dev
 `SESSION_SECRET` must match the value in `apps/web/.env.local`; both sides sign
 and verify the same demo cookie.
 
-Open <http://127.0.0.1:3000>. The sign-in page creates a local demo session via
-a signed, HttpOnly cookie. No email or password is collected, and no request
-leaves the machine except font files from Google Fonts.
+Open <http://127.0.0.1:3000> and sign in (see Sign-in above). For the demo
+account, set `DEMO_MODE=true` for the API.
 
 The API docs are at <http://127.0.0.1:8000/docs>. Bind both services to
 loopback only.

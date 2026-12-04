@@ -24,6 +24,9 @@ os.environ.setdefault(
 # smoke test opts back in explicitly.
 os.environ["AI_PROVIDER"] = "none"
 os.environ.pop("AI_MONTHLY_BUDGET_USD", None)
+# Sign-in tests run against these local defaults, not a developer's .env.
+os.environ.update({"APP_URL": "http://127.0.0.1:3000", "EMAIL_PROVIDER": "console", "DEMO_MODE": "false"})
+os.environ.pop("OAUTH_REDIRECT_URL", None)
 
 import uuid
 

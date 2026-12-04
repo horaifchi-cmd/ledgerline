@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from typing import Optional
+from urllib.parse import urlsplit
 
 def load_env_file() -> None:
     """Load ENV_FILE when the operator names one. Existing variables win.
@@ -80,6 +81,33 @@ class Settings:
     ai_max_cost_usd: Optional[float]
     ai_monthly_budget_usd: Optional[float]
     ai_effort: str
+    app_url: str
+    google_client_id: str
+    google_client_secret: str
+    oauth_redirect_url: str
+    email_provider: str
+    email_from: str
+    resend_api_key: str
+    smtp_host: str
+    smtp_port: int
+    smtp_username: str
+    smtp_password: str
+    code_ttl_minutes: int
+    demo_mode: bool
+
+    @property
+    def is_local(self) -> bool:
+        return urlsplit(self.app_url).hostname in {"127.0.0.1", "localhost"}
+
+    @property
+    def demo_enabled(self) -> bool:
+        """DEMO_MODE counts only on a local address, never on a deployed one."""
+
+        return self.demo_mode and self.is_local
+
+    @property
+    def google_configured(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret)
 
     @property
     def ai_configured(self) -> bool:
@@ -111,7 +139,32 @@ def load_settings() -> Settings:
     effort = os.environ.get("AI_EFFORT", "low").strip().lower()
     if effort not in AI_EFFORTS:
         effort = ""
+    app_url = (os.environ.get("APP_URL", "").strip() or "http://127.0.0.1:3000").rstrip("/")
+    try:
+        code_ttl = int(os.environ.get("SIGN_IN_CODE_TTL_MINUTES", "15"))
+    except ValueError:
+        code_ttl = 15
+    if code_ttl < 1 or code_ttl > 60:
+        code_ttl = 15
+    try:
+        smtp_port = int(os.environ.get("SMTP_PORT", "465"))
+    except ValueError:
+        smtp_port = 465
     return Settings(
+        smtp_host=os.environ.get("SMTP_HOST", "").strip() or "smtp.gmail.com",
+        smtp_port=smtp_port,
+        smtp_username=os.environ.get("SMTP_USERNAME", "").strip(),
+        # Google shows app passwords in groups; the spaces are not part of them.
+        smtp_password=os.environ.get("SMTP_PASSWORD", "").replace(" ", ""),
+        app_url=app_url,
+        google_client_id=os.environ.get("GOOGLE_CLIENT_ID", "").strip(),
+        google_client_secret=os.environ.get("GOOGLE_CLIENT_SECRET", "").strip(),
+        oauth_redirect_url=os.environ.get("OAUTH_REDIRECT_URL", "").strip() or f"{app_url}/v1/auth/google/callback",
+        email_provider=os.environ.get("EMAIL_PROVIDER", "").strip().lower() or "console",
+        email_from=os.environ.get("EMAIL_FROM", "").strip(),
+        resend_api_key=os.environ.get("RESEND_API_KEY", "").strip(),
+        code_ttl_minutes=code_ttl,
+        demo_mode=os.environ.get("DEMO_MODE", "").strip().lower() == "true",
         database_url=os.environ.get(
             "DATABASE_URL",
             "postgresql+psycopg://postgres@127.0.0.1:55432/ledgerline",

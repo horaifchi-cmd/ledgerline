@@ -14,7 +14,7 @@ export function SignOutButton({ className = "btn" }: { className?: string }) {
       disabled={pending}
       onClick={async () => {
         setPending(true);
-        await fetch("/api/session", { method: "DELETE" });
+        await fetch("/v1/auth/sign-out", { method: "POST" });
         router.replace("/sign-in");
         router.refresh();
       }}

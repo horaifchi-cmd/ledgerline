@@ -5,6 +5,8 @@ INSERT INTO users (id, email, name, email_verified_at)
 VALUES ('00000000-0000-4000-8000-000000000001', 'demo@ledgerline.local', 'Alex Morgan', now())
 ON CONFLICT DO NOTHING;
 
+UPDATE users SET auth_provider = 'demo' WHERE id = '00000000-0000-4000-8000-000000000001';
+
 INSERT INTO profiles (user_id)
 VALUES ('00000000-0000-4000-8000-000000000001')
 ON CONFLICT DO NOTHING;

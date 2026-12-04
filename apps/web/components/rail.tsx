@@ -48,7 +48,7 @@ export function Rail({
   const plan = me?.entitlements.plan ?? session.plan;
 
   async function signOut() {
-    await fetch("/api/session", { method: "DELETE" });
+    await fetch("/v1/auth/sign-out", { method: "POST" });
     router.replace("/sign-in");
     router.refresh();
   }
