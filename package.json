@@ -1,0 +1,17 @@
+{
+  "name": "market-intelligence",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "npm --prefix apps/web run dev",
+    "build": "npm --prefix apps/web run build",
+    "start": "npm --prefix apps/web run start",
+    "typecheck": "npm --prefix apps/web run typecheck",
+    "test:web": "npm --prefix apps/web test",
+    "test:tokens": "node --test tests/tokens.test.mjs",
+    "test:api": "cd apps/api && .venv/bin/python -m pytest -q",
+    "test": "npm run test:tokens && npm run test:web && npm run test:api",
+    "api:dev": "cd apps/api && .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload",
+    "api:docs": "open http://127.0.0.1:8000/docs"
+  }
+}

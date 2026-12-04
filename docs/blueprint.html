@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trading Intelligence SaaS — Blueprint</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink: var(--foreground, #10161f);
+    --mute: var(--muted-foreground, #5b6675);
+    --line: var(--border, #d8dee6);
+    --accent: #5B8DEF;
+    --accent-ink: var(--foreground, #10161f);
+    --pos: #1D8C68;
+    --warn: #B7791F;
+    --neg: #B85B5B;
+    --panel: #0B1017;
+    --panel-2: #151D28;
+    --panel-3: #1B2634;
+    --panel-line: #263344;
+    --panel-text: #F4F6FA;
+    --panel-mute: #9DA9B8;
+    --serif: "Instrument Serif", Georgia, serif;
+    --sans: "IBM Plex Sans", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:transparent;color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  body{font-size:16px;line-height:1.6}
+  a{color:inherit;text-decoration:none}
+  ::selection{background:rgba(91,141,239,.28)}
+  .doc{width:100%;max-width:780px;margin-inline:auto;overflow:hidden}
+
+  /* masthead */
+  .mast{padding:8px 0 0;position:relative}
+  .mast:before{content:"";position:absolute;inset:-40px -20% auto -20%;height:340px;background:radial-gradient(60% 60% at 30% 0%,rgba(91,141,239,.16),transparent 70%);pointer-events:none}
+  .meta{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+  .meta .dot{width:5px;height:5px;background:var(--accent);display:inline-block;border-radius:50%}
+  .meta .grow{flex:1}
+  h1{font-family:var(--serif);font-weight:400;font-size:clamp(2.7rem,7.2vw,4.6rem);line-height:.98;letter-spacing:-.02em;margin:22px 0 0;max-width:11ch}
+  h1 em{font-style:italic}
+  .deck{max-width:56ch;margin:20px 0 0;font-size:clamp(1rem,2.2vw,1.16rem);font-weight:300;color:var(--mute);line-height:1.7}
+  .deck strong{color:var(--ink);font-weight:500}
+
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:34px 0 0}
+  .stat{padding:18px 16px 18px 0;border-right:1px solid var(--line)}
+  .stat:last-child{border-right:0;padding-right:0}
+  .stat b{display:block;font-family:var(--serif);font-size:clamp(1.9rem,4.4vw,2.6rem);font-weight:400;line-height:1;letter-spacing:-.02em}
+  .stat span{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin-top:7px}
+
+  /* sections */
+  section{margin:56px 0 0}
+  .kicker{display:flex;align-items:center;gap:12px;font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
+  .kicker:after{content:"";height:1px;flex:1;background:var(--line)}
+  h2{font-family:var(--serif);font-weight:400;font-size:clamp(1.7rem,4vw,2.3rem);letter-spacing:-.01em;line-height:1.1;margin:14px 0 0}
+  .lede{max-width:60ch;color:var(--mute);font-size:.98rem;margin:10px 0 0}
+
+  /* findings */
+  .findings{margin-top:26px;border-top:1px solid var(--line)}
+  .finding{display:grid;grid-template-columns:52px 1fr;gap:18px;padding:20px 0;border-bottom:1px solid var(--line);position:relative;transition:background .2s ease}
+  .finding:hover{background:linear-gradient(90deg,rgba(91,141,239,.06),transparent 70%)}
+  .finding .n{font-family:var(--mono);font-size:11px;color:var(--mute);padding-top:6px;letter-spacing:.04em}
+  .finding h3{margin:0;font-size:1.02rem;font-weight:500;letter-spacing:-.005em}
+  .finding p{margin:5px 0 0;color:var(--mute);font-size:.92rem;max-width:64ch}
+  .finding p b{color:var(--ink);font-weight:500}
+
+  /* ledger */
+  .ledger{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);margin-top:26px}
+  .ledger > div{background:var(--background,transparent);padding:20px 18px 18px}
+  .ledger h3{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+  .ledger .keep h3,.ledger .build h3{color:var(--mute)}
+  .ledger h3:before{content:"";width:7px;height:7px;border-radius:2px;background:var(--pos)}
+  .ledger .build h3:before{background:var(--neg)}
+  .ledger ul{list-style:none;margin:0;padding:0}
+  .ledger li{display:flex;gap:10px;padding:7px 0;font-size:.9rem;border-bottom:1px dashed color-mix(in srgb,var(--line) 70%,transparent);line-height:1.45}
+  .ledger li:last-child{border-bottom:0}
+  .ledger li i{flex:none;width:6px;height:6px;margin-top:7px;border-radius:1px;background:var(--pos)}
+  .ledger .build li i{background:var(--neg)}
+  .ledger li small{display:block;color:var(--mute);font-size:.78rem;line-height:1.4;margin-top:2px}
+
+  /* architecture */
+  .arch{margin-top:26px;background:var(--panel);border:1px solid var(--panel-line);border-radius:14px;padding:22px 18px 18px;color:var(--panel-text);overflow:hidden;position:relative}
+  .arch:after{content:"";position:absolute;inset:auto -60px -80px auto;width:240px;height:240px;background:radial-gradient(circle,rgba(91,141,239,.18),transparent 65%);pointer-events:none}
+  .arch .cap{display:flex;justify-content:space-between;gap:12px;font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--panel-mute);margin-bottom:16px}
+  .arch .cap b{color:#8AB4F8;font-weight:500}
+  .arch svg{display:block;width:100%;height:auto}
+  .arch .note{font-size:.82rem;color:var(--panel-mute);margin:14px 0 0;max-width:70ch}
+  .arch .note b{color:var(--panel-text);font-weight:500}
+
+  /* scope */
+  .scope{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:26px}
+  .scope h3{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin:0 0 10px;padding-bottom:9px;border-bottom:1px solid var(--line)}
+  .scope ul{list-style:none;margin:0;padding:0}
+  .scope li{position:relative;padding:7px 0 7px 22px;font-size:.9rem;border-bottom:1px solid color-mix(in srgb,var(--line) 55%,transparent);line-height:1.45}
+  .scope li:last-child{border-bottom:0}
+  .scope .in li:before{content:"";position:absolute;left:0;top:14px;width:9px;height:5px;border-left:1.5px solid var(--pos);border-bottom:1.5px solid var(--pos);transform:rotate(-45deg)}
+  .scope .out li:before{content:"";position:absolute;left:0;top:16px;width:9px;height:1.5px;background:var(--neg)}
+
+  /* roadmap */
+  .road{margin-top:28px;border-top:1px solid var(--line)}
+  .phase{display:grid;grid-template-columns:64px 1fr auto;gap:14px;align-items:baseline;padding:13px 0;border-bottom:1px solid var(--line);transition:padding-left .2s ease,background .2s ease}
+  .phase:hover{padding-left:6px;background:linear-gradient(90deg,rgba(91,141,239,.05),transparent)}
+  .phase .id{font-family:var(--mono);font-size:11px;color:var(--mute)}
+  .phase h3{margin:0;font-size:.95rem;font-weight:500}
+  .phase p{margin:3px 0 0;font-size:.82rem;color:var(--mute);max-width:58ch}
+  .phase .wk{font-family:var(--mono);font-size:11px;color:var(--mute);white-space:nowrap}
+  .phase.flag{background:linear-gradient(90deg,rgba(91,141,239,.09),transparent 75%)}
+  .phase.flag .id{color:var(--ink)}
+
+  /* risks */
+  .risk-table{margin-top:24px;border-top:1px solid var(--line)}
+  .risk{display:grid;grid-template-columns:1fr 92px;gap:14px;padding:13px 0;border-bottom:1px solid var(--line);align-items:start}
+  .risk h3{margin:0;font-size:.92rem;font-weight:500}
+  .risk p{margin:3px 0 0;font-size:.8rem;color:var(--mute);max-width:62ch}
+  .sev{justify-self:end;font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;padding:4px 8px;border:1px solid var(--line);border-radius:999px;white-space:nowrap;color:var(--mute);display:inline-flex;align-items:center;gap:6px}
+  .sev:before{content:"";width:5px;height:5px;border-radius:50%;background:var(--mute)}
+  .sev.crit:before{background:var(--neg)}
+  .sev.high:before{background:var(--warn)}
+  .sev.med:before{background:var(--mute)}
+  .sev.crit{border-color:color-mix(in srgb,var(--neg) 45%,var(--line))}
+  .sev.high{border-color:color-mix(in srgb,var(--warn) 45%,var(--line))}
+
+  /* decisions */
+  .decisions{display:grid;grid-template-columns:1fr 1fr;gap:0 30px;margin-top:22px}
+  .dec{display:grid;grid-template-columns:20px 1fr;gap:10px;padding:11px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent);align-items:start}
+  .dec .box{width:14px;height:14px;border:1.5px solid color-mix(in srgb,var(--ink) 35%,transparent);border-radius:3px;margin-top:3px}
+  .dec h3{margin:0;font-size:.86rem;font-weight:500;line-height:1.35}
+  .dec p{margin:2px 0 0;font-size:.76rem;color:var(--mute);line-height:1.45}
+
+  /* architecture fallback for narrow screens */
+  .layers{display:none}
+  .layers .flow{border-left:1px solid var(--panel-line);margin:2px 0 0 3px;padding-left:15px}
+  .layers .node{display:grid;grid-template-columns:64px 1fr;gap:4px 12px;padding:11px 0;border-bottom:1px solid var(--panel-line)}
+  .layers .node:last-child{border-bottom:0;padding-bottom:2px}
+  .layers .node span{font-family:var(--mono);font-size:9px;letter-spacing:.11em;text-transform:uppercase;color:#8AB4F8;padding-top:2px}
+  .layers .node b{font-size:.86rem;font-weight:500;color:var(--panel-text)}
+  .layers .node small{grid-column:2;font-family:var(--mono);font-size:9.5px;color:var(--panel-mute);line-height:1.4}
+  .layers .side{font-size:.78rem;color:var(--panel-mute);margin:13px 0 0;line-height:1.5}
+  .layers .side b{color:var(--panel-text);font-weight:500}
+
+  /* quote */
+  .quote{margin:54px 0 0;padding:26px 0 4px;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr;gap:14px}
+  .quote blockquote{margin:0;font-family:var(--serif);font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.18;letter-spacing:-.01em;max-width:28ch}
+  .quote blockquote em{color:var(--accent-ink);font-style:italic}
+  .quote .by{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+
+  footer{margin:44px 0 8px;padding-top:16px;border-top:1px solid var(--line);font-size:.76rem;color:var(--mute);display:flex;flex-wrap:wrap;gap:8px 22px;justify-content:space-between}
+
+  .reveal{opacity:1}
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  }
+  @media (max-width:640px){
+    .stats{grid-template-columns:1fr 1fr}
+    .stat:nth-child(2){border-right:0}
+    .stat:nth-child(3){grid-column:1/-1;border-top:1px solid var(--line);padding-top:14px}
+    .ledger,.scope,.decisions{grid-template-columns:1fr}
+    .ledger{gap:1px}
+    .finding{grid-template-columns:38px 1fr;gap:10px}
+    .phase{grid-template-columns:52px 1fr;row-gap:2px}
+    .phase .wk{grid-column:2;justify-self:start}
+    .risk{grid-template-columns:1fr 80px}
+    h1{max-width:12ch}
+    .arch svg{display:none}
+    .layers{display:block}
+  }
+</style>
+</head>
+<body>
+<main class="doc">
+
+  <header class="mast reveal">
+    <div class="meta">
+      <span class="dot"></span><span>Pre-implementation blueprint</span>
+      <span class="grow"></span>
+      <span>Audit 03 Dec 2026</span>
+      <span>v1.0</span>
+    </div>
+    <h1>The evidence layer for traders.</h1>
+    <p class="deck">A premium research workspace built on one rule: <strong>the model explains, the code calculates.</strong> Eleven agent skills become a SaaS — but not by porting them. Here is what is real, what is missing, and what ships first.</p>
+  </header>
+
+  <div class="stats reveal" style="animation-delay:.08s">
+    <div class="stat"><b>11</b><span>Skills audited · 5,859 LOC</span></div>
+    <div class="stat"><b>0</b><span>Technical indicators found</span></div>
+    <div class="stat"><b>0</b><span>SaaS infrastructure to reuse</span></div>
+  </div>
+
+  <section class="reveal" style="animation-delay:.14s">
+    <div class="kicker">Verdict</div>
+    <h2>A strong method, wrapped in a local tool.</h2>
+    <p class="lede">The repository is disciplined, honest, and well tested for what it is: a Claude skill pack that reads public filings, sizes positions, and refuses to place orders. It is not a backend. The analytical breadth is in portfolio mechanics, not technical analysis.</p>
+    <div class="findings">
+      <div class="finding"><div class="n">01</div><div><h3>There is no technical-analysis engine.</h3><p>No charts, RSI, MACD, ATR, swing structure, support or resistance, regime, multi-timeframe alignment, or historical OHLCV ingestion. The main product screen is <b>net-new work</b>, not a refactor.</p></div></div>
+      <div class="finding"><div class="n">02</div><div><h3>The reusable core is portfolio mechanics.</h3><p>13F parsing, sizing with caps and buffers, a pre-trade rule engine, tax lots, screening, rebalancing, and the NYSE clock. These are deterministic, testable, and worth porting into a typed Python package.</p></div></div>
+      <div class="finding"><div class="n">03</div><div><h3>State is eleven JSON files in a folder.</h3><p>No database, tenancy, locking, auth, billing, or audit. Every script writes <b>trader/*.json</b>. The service boundary is the real rewrite.</p></div></div>
+      <div class="finding"><div class="n">04</div><div><h3>Yahoo and Stooq cannot carry a paid product.</h3><p>Delayed quotes and RSS are unofficial, undocumented, and unlicensed for commercial display. A contracted provider with written display rights is the first commercial decision.</p></div></div>
+      <div class="finding"><div class="n">05</div><div><h3>The safety culture is the best asset.</h3><p>Explicit caveats, no invented prices, no order path in the tools, and a refusal to predict. That is the product's voice. Keep it; make it structural.</p></div></div>
+    </div>
+  </section>
+
+  <section class="reveal">
+    <div class="kicker">Disposition</div>
+    <h2>Keep the arithmetic. Rebuild the product.</h2>
+    <div class="ledger">
+      <div class="keep">
+        <h3>Port with hardening</h3>
+        <ul>
+          <li><i></i><span>13F parser, aggregation, quarter diff, copy weights<small>Add reviewed CUSIP map, amendment merge, instrument master.</small></span></li>
+          <li><i></i><span>Position sizing and cap redistribution<small>Decimal money, explicit instrument metadata.</small></span></li>
+          <li><i></i><span>Pre-trade risk rule engine<small>Server-side account state and idempotent approvals.</small></span></li>
+          <li><i></i><span>Tax lots, wash sales, screener, rebalance<small>Phase 2–3; high liability, narrower audience.</small></span></li>
+          <li><i></i><span>NYSE session clock and alert semantics<small>Replace expiring calendar with maintained data.</small></span></li>
+        </ul>
+      </div>
+      <div class="build">
+        <h3>Build net-new</h3>
+        <ul>
+          <li><i></i><span>Market-data ingestion and normalization<small>Bars, corporate actions, provenance, license-aware cache.</small></span></li>
+          <li><i></i><span>Charts, indicators, structure, levels, regime<small>The analytical engine the repository never had.</small></span></li>
+          <li><i></i><span>AI orchestration and claim validation<small>Frozen fact bundle, schema, numeric guard, partial fallback.</small></span></li>
+          <li><i></i><span>Auth, tenancy, database, history, versions<small>Postgres source of truth; immutable reports.</small></span></li>
+          <li><i></i><span>Billing, credits, entitlements, observability<small>Reserve, commit, release; webhook-authoritative.</small></span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="reveal">
+    <div class="kicker">Architecture</div>
+    <h2>One deployable, two languages, a hard boundary.</h2>
+    <div class="arch">
+      <div class="cap"><span>Proposed MVP shape</span><b>Modular monolith</b></div>
+      <svg viewBox="0 0 680 300" role="img" aria-label="Architecture: Next.js web app calls a FastAPI service; the API uses a deterministic analytics package and a Redis job queue; both read Postgres; external market data and AI providers are server-side only.">
+        <defs>
+          <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#5B8DEF"/></marker>
+        </defs>
+        <g font-family="IBM Plex Mono, monospace" font-size="9" letter-spacing="1.2" fill="#9DA9B8">
+          <rect x="10" y="22" width="196" height="74" rx="10" fill="#151D28" stroke="#263344"/>
+          <text x="26" y="44" fill="#8AB4F8">CLIENT</text>
+          <text x="26" y="68" fill="#F4F6FA" font-size="13" letter-spacing="0" font-family="IBM Plex Sans, sans-serif">Next.js workspace</text>
+          <text x="26" y="84" fill="#9DA9B8" font-size="10" letter-spacing="0" font-family="IBM Plex Sans, sans-serif">RSC · responsive · a11y</text>
+
+          <rect x="248" y="22" width="196" height="74" rx="10" fill="#151D28" stroke="#263344"/>
+          <text x="264" y="44" fill="#8AB4F8">API</text>
+          <text x="264" y="68" fill="#F4F6FA" font-size="13" letter-spacing="0" font-family="IBM Plex Sans, sans-serif">FastAPI + Pydantic</text>
+          <text x="264" y="84" fill="#9DA9B8" font-size="10" letter-spacing="0" font-family="IBM Plex Sans, sans-serif">authz · entitlements · rate limits</text>
+
+          <rect x="486" y="22" width="184" height="74" rx="10" fill="#151D28" stroke="#263344"/>
+          <text x="502" y="44" fill="#8AB4F8">DATA</text>
+          <text x="502" y="68" fill="#F4F6FA" font-size="13" letter-spacing="0" font-family="IBM Plex Sans, sans-serif">Postgres</text>
+          <text x="502" y="84" fill="#9DA9B8" font-size="10" letter-spacing="0" font-family="IBM Plex Sans, sans-serif">users · bars · versions</text>
+
+          <rect x="248" y="140" width="196" height="66" rx="10" fill="#1B2634" stroke="#5B8DEF"/>
+          <text x="264" y="162" fill="#8AB4F8">CORE</text>
+          <text x="264" y="184" fill="#F4F6FA" font-size="13" letter-spacing="0" font-family="IBM Plex Sans, sans-serif">Deterministic engine</text>
+          <text x="264" y="198" fill="#9DA9B8" font-size="10" letter-spacing="0" font-family="IBM Plex Sans, sans-serif">pure Python · versioned facts</text>
+
+          <rect x="10" y="140" width="196" height="66" rx="10" fill="#151D28" stroke="#263344"/>
+          <text x="26" y="162" fill="#8AB4F8">EXTERNAL</text>
+          <text x="26" y="184" fill="#F4F6FA" font-size="13" letter-spacing="0" font-family="IBM Plex Sans, sans-serif">Licensed market data</text>
+          <text x="26" y="198" fill="#9DA9B8" font-size="10" letter-spacing="0" font-family="IBM Plex Sans, sans-serif">bars · metadata · quotes</text>
+
+          <rect x="486" y="140" width="184" height="66" rx="10" fill="#151D28" stroke="#263344"/>
+          <text x="502" y="162" fill="#8AB4F8">WORKER</text>
+          <text x="502" y="184" fill="#F4F6FA" font-size="13" letter-spacing="0" font-family="IBM Plex Sans, sans-serif">Redis + jobs</text>
+          <text x="502" y="198" fill="#9DA9B8" font-size="10" letter-spacing="0" font-family="IBM Plex Sans, sans-serif">retry · reserve · release</text>
+
+          <rect x="248" y="240" width="196" height="52" rx="10" fill="#151D28" stroke="#263344"/>
+          <text x="264" y="261" fill="#8AB4F8">NARRATION</text>
+          <text x="264" y="279" fill="#F4F6FA" font-size="12" letter-spacing="0" font-family="IBM Plex Sans, sans-serif">LLM · schema + numeric guard</text>
+
+          <path d="M206 59 H242" stroke="#5B8DEF" stroke-width="1" marker-end="url(#a)" opacity=".8"/>
+          <path d="M444 59 H480" stroke="#5B8DEF" stroke-width="1" marker-end="url(#a)" opacity=".8"/>
+          <path d="M346 96 V134" stroke="#5B8DEF" stroke-width="1" marker-end="url(#a)" opacity=".8"/>
+          <path d="M206 173 H242" stroke="#5B8DEF" stroke-width="1" marker-end="url(#a)" opacity=".8"/>
+          <path d="M444 173 H480" stroke="#5B8DEF" stroke-width="1" marker-end="url(#a)" opacity=".8"/>
+          <path d="M346 206 V234" stroke="#5B8DEF" stroke-width="1" marker-end="url(#a)" opacity=".8"/>
+          <path d="M444 266 H590 V206" stroke="#5B8DEF" stroke-width="1" fill="none" opacity=".5" stroke-dasharray="3 4"/>
+        </g>
+      </svg>
+      <div class="layers" aria-label="Architecture layers, stacked for narrow screens">
+        <div class="flow">
+          <div class="node"><span>Client</span><b>Next.js workspace</b><small>RSC · responsive · a11y</small></div>
+          <div class="node"><span>API</span><b>FastAPI + Pydantic</b><small>authz · entitlements · rate limits</small></div>
+          <div class="node"><span>Core</span><b>Deterministic engine</b><small>pure Python · versioned facts</small></div>
+          <div class="node"><span>Data</span><b>Postgres</b><small>users · bars · versions</small></div>
+        </div>
+        <p class="side"><b>Sidecars:</b> licensed market data in, Redis job queue, LLM narration out. All server-side; the model receives a frozen fact bundle only.</p>
+      </div>
+      <p class="note"><b>The hard boundary:</b> the model never sees write access, never computes a number, and never touches a provider key. It receives a frozen fact bundle and returns prose with evidence IDs that a validator can reject.</p>
+    </div>
+  </section>
+
+  <section class="reveal">
+    <div class="kicker">MVP</div>
+    <h2>One instrument, one excellent report, one honest risk number.</h2>
+    <div class="scope">
+      <div class="in">
+        <h3>In scope</h3>
+        <ul>
+          <li>Auth, onboarding, account settings</li>
+          <li>US stocks and ETFs, instrument search, watchlist</li>
+          <li>Analysis workspace with chart and 5 timeframes</li>
+          <li>Structure, levels, momentum, volatility, regime</li>
+          <li>Conditional scenarios with invalidation</li>
+          <li>Risk calculator with instrument metadata</li>
+          <li>Saved, versioned, searchable history</li>
+          <li>Plans, credits, Stripe, server-side entitlements</li>
+          <li>Accessibility, observability, backups</li>
+        </ul>
+      </div>
+      <div class="out">
+        <h3>Out of scope</h3>
+        <ul>
+          <li>Any order placement or broker connection</li>
+          <li>13F copying, screener, scanner</li>
+          <li>Tax lots, rebalancing, alerts, Congress</li>
+          <li>Forex, gold, indices, crypto, options</li>
+          <li>Team workspaces, native apps, public API</li>
+          <li>Performance or accuracy claims</li>
+          <li>Numeric AI confidence scores</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="reveal">
+    <div class="kicker">Roadmap</div>
+    <h2>About four months to a trustworthy beta.</h2>
+    <div class="road">
+      <div class="phase flag"><div class="id">M0</div><div><h3>Decisions and data-provider spike</h3><p>License, coverage, cost, auth, payments, scope. No product code until these hold.</p></div><div class="wk">1 wk</div></div>
+      <div class="phase"><div class="id">M1</div><div><h3>Foundations</h3><p>Monorepo, design tokens, auth, schema, app shell, CI, preview environments.</p></div><div class="wk">2 wks</div></div>
+      <div class="phase"><div class="id">M2</div><div><h3>Instruments and overview</h3><p>Search, metadata, watchlist, empty states, usage surface.</p></div><div class="wk">1.5 wks</div></div>
+      <div class="phase"><div class="id">M3</div><div><h3>Bars and chart</h3><p>Normalization, cache, provenance, candlesticks, crosshair, table alternative.</p></div><div class="wk">2 wks</div></div>
+      <div class="phase"><div class="id">M4</div><div><h3>Deterministic engine</h3><p>Net-new technical analysis, evidence IDs, golden tests, job pipeline.</p></div><div class="wk">4 wks</div></div>
+      <div class="phase"><div class="id">M5</div><div><h3>Narration and workspace</h3><p>Schema, numeric guard, partial fallback, report UI, copilot.</p></div><div class="wk">2.5 wks</div></div>
+      <div class="phase"><div class="id">M6</div><div><h3>History</h3><p>Save, versions, notes, filters, compare, soft delete.</p></div><div class="wk">1.5 wks</div></div>
+      <div class="phase"><div class="id">M7</div><div><h3>Billing and usage</h3><p>Credits, reservations, Stripe webhooks, limits, invoices.</p></div><div class="wk">2 wks</div></div>
+      <div class="phase"><div class="id">M8</div><div><h3>Hardening and beta</h3><p>Security, accessibility, load, runbooks, legal, invite cohort.</p></div><div class="wk">3 wks</div></div>
+    </div>
+  </section>
+
+  <section class="reveal">
+    <div class="kicker">Risk register</div>
+    <h2>What can break trust or the business.</h2>
+    <div class="risk-table">
+      <div class="risk"><div><h3>Market-data rights are not secured</h3><p>Yahoo and Stooq cannot back a paid product. Contract display rights before building the pipeline.</p></div><span class="sev crit">Critical</span></div>
+      <div class="risk"><div><h3>The AI states a number that is not in the facts</h3><p>Numeric claim guard, evidence IDs, sampled review, and a partial-report fallback when validation fails.</p></div><span class="sev crit">Critical</span></div>
+      <div class="risk"><div><h3>The product reads as investment advice</h3><p>Research positioning, no personalized recommendations, no performance claims, counsel review before launch.</p></div><span class="sev crit">Critical</span></div>
+      <div class="risk"><div><h3>Core engine is underestimated</h3><p>The repository has no indicators or structure logic. Budget four weeks and independent tests, not a port.</p></div><span class="sev high">High</span></div>
+      <div class="risk"><div><h3>Billing grants access before payment settles</h3><p>Entitlements only after signed webhook, idempotent ledger, reconciliation job, replay tests.</p></div><span class="sev high">High</span></div>
+      <div class="risk"><div><h3>Cost per analysis erodes margin</h3><p>Token ceilings, fact-bundle caching, cheaper fallback model, cost tracked per report.</p></div><span class="sev med">Medium</span></div>
+    </div>
+  </section>
+
+  <section class="reveal">
+    <div class="kicker">Needs your approval</div>
+    <h2>Seven decisions before any code.</h2>
+    <div class="decisions">
+      <div class="dec"><span class="box"></span><div><h3>US stocks and ETFs only</h3><p>Defer forex, gold, indices, crypto.</p></div></div>
+      <div class="dec"><span class="box"></span><div><h3>No execution in the MVP</h3><p>Analysis and risk only; execution is a separate project.</p></div></div>
+      <div class="dec"><span class="box"></span><div><h3>Licensed market-data provider</h3><p>Written display rights; budget $3k–$12k/year initially.</p></div></div>
+      <div class="dec"><span class="box"></span><div><h3>Supabase + Stripe</h3><p>Subject to merchant-country and DPA review.</p></div></div>
+      <div class="dec"><span class="box"></span><div><h3>AI provider and cost ceiling</h3><p>Hard ceiling $0.35 blended per analysis.</p></div></div>
+      <div class="dec"><span class="box"></span><div><h3>Pricing hypothesis</h3><p>Free 5 credits; Pro $29/60; Elite $79/200. Validate in beta.</p></div></div>
+      <div class="dec"><span class="box"></span><div><h3>Brand and domain</h3><p>New product brand, not “trader-skill”.</p></div></div>
+    </div>
+  </section>
+
+  <div class="quote reveal">
+    <blockquote>“Confidence is not a number. It is <em>what the evidence supports</em>, and what it does not.”</blockquote>
+    <div class="by">Product principle · no invented calibration</div>
+  </div>
+
+  <footer>
+    <span>Source: github.com/Jakeschincariol/trader-skill · main · pushed 2026-10-14 · MIT</span>
+    <span>Method: full source read via GitHub API. Tests read, not executed.</span>
+  </footer>
+
+</main>
+<script>
+  const els=[...document.querySelectorAll('.reveal')];
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduce){els.forEach(e=>e.style.opacity=1);}
+</script>
+</body>
+</html>

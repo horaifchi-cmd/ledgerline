@@ -1,0 +1,287 @@
+"use client";
+
+import { useActionState, useEffect, useMemo, useState } from "react";
+
+import { generateAnalysisAction, type GenerateState } from "@/app/actions";
+import { BarsTable, CandleChart, ChartLegend } from "@/components/candle-chart";
+import type { Frame } from "@/lib/analysis";
+import type { Depth, Timeframe } from "@/lib/types";
+import {
+  DEFAULT_WINDOW,
+  MIN_WINDOW,
+  panWindow,
+  windowBounds,
+  zoomWindow,
+} from "@/lib/chart-window.mjs";
+import { formatTimestamp } from "@/lib/format";
+
+export function ChartPanel({ frames, symbol }: { frames: Frame[]; symbol: string }) {
+  const [tf, setTf] = useState<string>(frames[0]?.id ?? "1D");
+  const [windowSize, setWindowSize] = useState(DEFAULT_WINDOW);
+  const [start, setStart] = useState(() => {
+    const total = frames[0]?.bars.length ?? 0;
+    return Math.max(0, total - Math.min(DEFAULT_WINDOW, total));
+  });
+  const [showTable, setShowTable] = useState(false);
+
+  const frame = frames.find((f) => f.id === tf) ?? frames[0];
+  const bars = frame?.bars ?? [];
+  const {
+    size,
+    start: safeStart,
+    maxStart,
+  } = windowBounds(start, windowSize, bars.length);
+  const visible = useMemo(
+    () => bars.slice(safeStart, safeStart + size),
+    [bars, safeStart, size],
+  );
+
+  if (!frame || visible.length === 0) {
+    return (
+      <section className="card chart-card" aria-labelledby="chart-heading">
+        <div className="card-head">
+          <h2 id="chart-heading">Price structure</h2>
+          <span className="badge warn">Unavailable</span>
+        </div>
+        <p className="chart-empty" role="status">
+          No stored bars are available for this timeframe. Nothing was estimated.
+        </p>
+      </section>
+    );
+  }
+
+  const first = visible[0];
+  const last = visible[visible.length - 1];
+  const periodChange = ((last.c - first.c) / first.c) * 100;
+  const rangeHigh = Math.max(...visible.map((b) => b.h));
+  const rangeLow = Math.min(...visible.map((b) => b.l));
+  const levels = frame.facts?.levels ?? [];
+
+  const zoom = (direction: 1 | -1) => {
+    const next = zoomWindow({
+      start: safeStart,
+      size,
+      total: bars.length,
+      direction: direction === 1 ? "in" : "out",
+    });
+    if (next.size === size && next.start === safeStart) return;
+    setWindowSize(next.size);
+    setStart(next.start);
+  };
+
+  const pan = (direction: 1 | -1) => {
+    const next = panWindow({
+      start: safeStart,
+      size,
+      total: bars.length,
+      direction,
+    });
+    setStart(next.start);
+  };
+
+  const reset = () => {
+    setWindowSize(DEFAULT_WINDOW);
+    setStart(Math.max(0, bars.length - Math.min(DEFAULT_WINDOW, bars.length)));
+  };
+
+  return (
+    <section className="card chart-card" aria-labelledby="chart-heading">
+      <div className="card-head">
+        <h2 id="chart-heading">Price structure</h2>
+        <span className="badge warn">Synthetic</span>
+        <span className="badge">Delayed</span>
+        {frame.status === "insufficient_history" ? (
+          <span className="badge warn">Insufficient history</span>
+        ) : null}
+        <span className="badge">Server bars</span>
+        <div className="grow" />
+        <ChartLegend />
+      </div>
+
+      <div className="chart-toolbar">
+        <div className="tf-tabs" role="group" aria-label="Timeframe">
+          {frames.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              className="tf"
+              aria-pressed={frame.id === option.id}
+              onClick={() => setTf(option.id)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        <div className="grow" />
+        <div className="chart-window" role="group" aria-label="Chart window">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => pan(-1)}
+            disabled={safeStart === 0}
+            aria-label="Pan chart left"
+          >
+            ←
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => pan(1)}
+            disabled={safeStart >= maxStart}
+            aria-label="Pan chart right"
+          >
+            →
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => zoom(1)}
+            disabled={size <= MIN_WINDOW}
+            aria-label="Zoom in"
+          >
+            +
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => zoom(-1)}
+            disabled={size >= bars.length}
+            aria-label="Zoom out"
+          >
+            −
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={reset}>
+            Reset
+          </button>
+        </div>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm table-toggle"
+          aria-pressed={showTable}
+          onClick={() => setShowTable((value) => !value)}
+        >
+          {showTable ? "Hide" : "Show"} data table
+        </button>
+      </div>
+
+      <p className="chart-window-label mono">
+        {safeStart + 1}–{safeStart + visible.length} of {bars.length} stored bars
+      </p>
+
+      {frame.status === "insufficient_history" ? (
+        <p className="chart-insufficient" role="status">
+          Only {bars.length} of the {frame.required} bars required are stored. The chart and
+          table render that window; deterministic reads stay unavailable instead of estimating.
+        </p>
+      ) : null}
+
+      {showTable ? (
+        <BarsTable bars={visible} totalBars={bars.length} />
+      ) : (
+        <div className="chart-wrap">
+          <CandleChart
+            bars={visible}
+            symbol={symbol}
+            levels={levels}
+            totalBars={bars.length}
+          />
+        </div>
+      )}
+
+      <div className="chart-note">
+        <span>
+          <b>{visible.length}</b> of <b>{bars.length}</b> synthetic candles · <b>{frame.id}</b>
+        </span>
+        <span>
+          Window range <b>{rangeLow.toFixed(2)} – {rangeHigh.toFixed(2)}</b>
+        </span>
+        <span>
+          Window change{" "}
+          <b className={periodChange >= 0 ? "up" : "down"}>
+            {periodChange >= 0 ? "+" : ""}
+            {periodChange.toFixed(2)}%
+          </b>
+        </span>
+      </div>
+
+      <div className="chart-provenance">
+        <span>
+          <b>{frame.provenance.label}</b> · source {frame.provenance.source}
+        </span>
+        <span>Adjusted {frame.provenance.adjusted ? "yes" : "no"}</span>
+        <span>Delayed · not licensed</span>
+        <span>
+          As of {formatTimestamp(frame.provenance.asOf)}
+          {frame.provenance.ingestedAt
+            ? " · ingested " + formatTimestamp(frame.provenance.ingestedAt)
+            : ""}
+        </span>
+      </div>
+
+      <p className="chart-summary">
+        <b>What this shows.</b> Server-persisted OHLCV bars with close-based SMA 20/50 and
+        evidence levels from the deterministic fixture. Drag or move the pointer to read a
+        bar; use the window controls to pan and zoom. These are synthetic fixtures, not
+        market prices, and no execution path exists.
+      </p>
+    </section>
+  );
+}
+
+const DEPTH_COST: Record<string, number> = { basic: 1, deep: 3, advanced: 8 };
+const INITIAL_GENERATE_STATE: GenerateState = { status: "idle", message: "" };
+
+export function GenerateButton({
+  symbol,
+  defaultTimeframe,
+  defaultDepth,
+  timeframes,
+  depths,
+}: {
+  symbol: string;
+  defaultTimeframe: Timeframe;
+  defaultDepth: Depth;
+  timeframes: Timeframe[];
+  depths: Depth[];
+}) {
+  const [state, formAction, pending] = useActionState(generateAnalysisAction, INITIAL_GENERATE_STATE);
+  const [idempotencyKey, setIdempotencyKey] = useState("");
+  const [timeframe, setTimeframe] = useState<Timeframe>(
+    timeframes.includes(defaultTimeframe) ? defaultTimeframe : timeframes[0] ?? "1D",
+  );
+  const [depth, setDepth] = useState<Depth>(
+    depths.includes(defaultDepth) ? defaultDepth : depths[0] ?? "basic",
+  );
+
+  useEffect(() => {
+    setIdempotencyKey(crypto.randomUUID());
+  }, []);
+
+  const cost = DEPTH_COST[depth] ?? 1;
+
+  return (
+    <form action={formAction} className="generate-form" aria-label={`Generate analysis for ${symbol}`}>
+      <input type="hidden" name="symbol" value={symbol} />
+      <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+      <label className="generate-field">
+        <span>Timeframe</span>
+        <select name="timeframe" value={timeframe} onChange={(event) => setTimeframe(event.target.value as Timeframe)}>
+          {timeframes.map((item) => <option key={item} value={item}>{item}</option>)}
+        </select>
+      </label>
+      <label className="generate-field">
+        <span>Depth</span>
+        <select name="depth" value={depth} onChange={(event) => setDepth(event.target.value as Depth)}>
+          {depths.map((item) => <option key={item} value={item}>{item}</option>)}
+        </select>
+      </label>
+      <button type="submit" className="btn btn-primary" disabled={pending || !idempotencyKey}>
+        {pending ? "Running deterministic engine…" : `Generate · ${cost} credits`}
+      </button>
+      <p className="generate-note">
+        Charged once after the report is stored. Ensure the symbol and timeframe are what you intend.
+      </p>
+      {state.status === "error" ? <p className="field-error generate-error" role="alert">{state.message}</p> : null}
+    </form>
+  );
+}

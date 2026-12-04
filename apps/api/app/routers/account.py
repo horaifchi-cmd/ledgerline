@@ -1,0 +1,117 @@
+"""Identity, entitlements, profile, and usage. All reads are scoped to the session."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from ..cache import TokenBucket
+from ..db import get_db
+from ..dependencies import CurrentAccount, current_account
+from ..repositories import users
+from ..schemas import EntitlementsOut, MeResponse, ProfileOut, ProfilePatch, UsageOut
+from ..timeframes import DEPTHS, TIMEFRAMES
+
+router = APIRouter(tags=["account"])
+
+# Profile writes are cheap but should not be scriptable at high rate.
+profile_bucket = TokenBucket(capacity=20, refill_per_second=20 / 60)
+
+
+def _me(account_id: CurrentAccount) -> MeResponse:
+    account = account_id.account
+    entitlement = account.entitlement
+    features = entitlement.features or {}
+    return MeResponse(
+        user={
+            "id": str(account.user_id),
+            "email": account.email,
+            "name": account.name,
+        },
+        entitlements=EntitlementsOut(
+            plan=entitlement.plan,
+            creditsPerPeriod=entitlement.credits_per_period,
+            maxWatchlist=entitlement.max_watchlist,
+            historyMonths=entitlement.history_months,
+            timeframes=[tf for tf in TIMEFRAMES],
+            depths=list(DEPTHS),
+            advancedDepth=bool(features.get("advancedDepth", False)),
+            export=bool(features.get("export", False)),
+        ),
+        profile=ProfileOut.from_row(account.profile),
+    )
+
+
+@router.get("/me", response_model=MeResponse)
+def me(account: CurrentAccount = Depends(current_account)) -> MeResponse:
+    return _me(account)
+
+
+@router.get("/usage", response_model=UsageOut)
+def usage(
+    account: CurrentAccount = Depends(current_account),
+    db: Session = Depends(get_db),
+) -> UsageOut:
+    return UsageOut.model_validate(users.usage_summary(db, account.account))
+
+
+@router.get("/profile", response_model=ProfileOut)
+def get_profile(account: CurrentAccount = Depends(current_account)) -> ProfileOut:
+    return ProfileOut.from_row(account.account.profile)
+
+
+@router.patch("/profile", response_model=ProfileOut)
+def update_profile(
+    patch: ProfilePatch,
+    account: CurrentAccount = Depends(current_account),
+    db: Session = Depends(get_db),
+) -> ProfileOut:
+    allowed, retry_after = profile_bucket.consume(account.session.user_id)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            headers={"Retry-After": str(max(1, int(retry_after + 0.999)))},
+            detail={"code": "rate_limited", "message": "Too many profile changes. Try again shortly."},
+        )
+    if not patch.model_fields_set and not patch.clearRiskPerTrade:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "empty_patch", "message": "Send at least one field to change."},
+        )
+    profile = account.account.profile
+    changed: dict[str, object] = {}
+    if patch.timezone is not None:
+        changed["timezone"] = (profile.timezone, patch.timezone)
+        profile.timezone = patch.timezone
+    if patch.defaultTimeframe is not None:
+        changed["defaultTimeframe"] = (profile.default_timeframe, patch.defaultTimeframe)
+        profile.default_timeframe = patch.defaultTimeframe
+    if patch.defaultDepth is not None:
+        if patch.defaultDepth == "advanced" and not account.account.entitlement.features.get("advancedDepth"):
+            raise HTTPException(
+                status_code=403,
+                detail={"code": "not_entitled", "message": "Advanced depth is not included in your plan."},
+            )
+        changed["defaultDepth"] = (profile.default_depth, patch.defaultDepth)
+        profile.default_depth = patch.defaultDepth
+    if patch.riskPerTrade is not None:
+        changed["riskPerTrade"] = (str(profile.risk_per_trade), patch.riskPerTrade)
+        profile.risk_per_trade = patch.riskPerTrade
+    if patch.clearRiskPerTrade:
+        changed["riskPerTrade"] = (str(profile.risk_per_trade), None)
+        profile.risk_per_trade = None
+    if patch.maxPositionPct is not None:
+        changed["maxPositionPct"] = (str(profile.max_position_pct), patch.maxPositionPct)
+        profile.max_position_pct = patch.maxPositionPct
+
+    users.audit(
+        db,
+        account.account.user_id,
+        "profile.update",
+        "profile",
+        str(account.account.user_id),
+        {"fields": sorted(changed)},
+    )
+    db.commit()
+    db.refresh(profile)
+    return ProfileOut.from_row(profile)

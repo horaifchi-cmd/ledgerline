@@ -1,0 +1,87 @@
+"""Runtime configuration, read once at process start.
+
+The API is not started without an explicit database URL and session secret in
+deployed environments. Local defaults exist so the checked-in demo can run.
+
+The model provider is optional. With no AI_MODEL and AI_API_KEY the API returns
+the deterministic report with narrative_status=unavailable; it never guesses at
+a model result.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from typing import Optional
+
+def _optional_float(name: str) -> Optional[float]:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return None
+    try:
+        value = float(raw)
+    except ValueError:
+        return None
+    return value if value > 0 else None
+
+@dataclass(frozen=True)
+class Settings:
+    database_url: str
+    session_secret: str
+    web_origins: tuple[str, ...]
+    ai_provider: str
+    ai_api_key: str
+    ai_base_url: str
+    ai_model: str
+    ai_timeout_seconds: float
+    ai_max_output_tokens: int
+    ai_input_cost_per_million_usd: Optional[float]
+    ai_output_cost_per_million_usd: Optional[float]
+    ai_max_cost_usd: Optional[float]
+
+    @property
+    def ai_configured(self) -> bool:
+        return self.ai_provider == "openai-compatible" and bool(self.ai_api_key) and bool(self.ai_model)
+
+def load_settings() -> Settings:
+    origins = tuple(
+        origin.strip()
+        for origin in os.environ.get(
+            "WEB_ORIGINS", "http://127.0.0.1:3000,http://localhost:3000"
+        ).split(",")
+        if origin.strip()
+    )
+    provider = os.environ.get("AI_PROVIDER", "none").strip().lower() or "none"
+    if provider not in {"none", "openai-compatible"}:
+        provider = "none"
+    try:
+        timeout = float(os.environ.get("AI_TIMEOUT_SECONDS", "20"))
+    except ValueError:
+        timeout = 20.0
+    if timeout <= 0 or timeout > 120:
+        timeout = 20.0
+    try:
+        max_tokens = int(os.environ.get("AI_MAX_OUTPUT_TOKENS", "1800"))
+    except ValueError:
+        max_tokens = 1800
+    if max_tokens < 256 or max_tokens > 8192:
+        max_tokens = 1800
+    return Settings(
+        database_url=os.environ.get(
+            "DATABASE_URL",
+            "postgresql+psycopg://postgres@127.0.0.1:55432/ledgerline",
+        ),
+        session_secret=os.environ.get("SESSION_SECRET", ""),
+        web_origins=origins,
+        ai_provider=provider,
+        ai_api_key=os.environ.get("AI_API_KEY", "").strip(),
+        ai_base_url=os.environ.get("AI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/"),
+        ai_model=os.environ.get("AI_MODEL", "").strip(),
+        ai_timeout_seconds=timeout,
+        ai_max_output_tokens=max_tokens,
+        ai_input_cost_per_million_usd=_optional_float("AI_INPUT_COST_PER_MILLION_USD"),
+        ai_output_cost_per_million_usd=_optional_float("AI_OUTPUT_COST_PER_MILLION_USD"),
+        ai_max_cost_usd=_optional_float("AI_MAX_COST_USD"),
+    )
+
+settings = load_settings()

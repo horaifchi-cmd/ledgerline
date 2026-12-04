@@ -1,0 +1,90 @@
+/* Design tokens — single source of truth.
+   Dark workspace is the default. Light surfaces are opt-in via .surface-light.
+   Contrast ratios recorded in docs/DESIGN_SYSTEM.md. */
+
+:root {
+  color-scheme: dark;
+
+  --bg: #0B1017;
+  --surface: #151D28;
+  --surface-raised: #1B2634;
+  --surface-hover: #202C3C;
+  --border: #263344;
+  --border-strong: #34465C;
+
+  --ink: #F4F6FA;
+  --ink-secondary: #C3CBD6;
+  --mute: #9DA9B8;
+  --faint: #7D8A9B;
+
+  --accent: #5B8DEF;
+  --accent-hover: #6E9BF2;
+  --accent-press: #4F7FDD;
+  --accent-ink: #8AB4F8;
+  --accent-wash: rgba(91, 141, 239, 0.12);
+
+  --positive: #7FCFB0;
+  --positive-solid: #1D8C68;
+  --negative: #E08A8A;
+  --negative-solid: #B85B5B;
+  --warning: #D5A44B;
+  --warning-ink: #E3B968;
+  --info: #8AB4F8;
+
+  --focus: #8AB4F8;
+
+  --font-sans: var(--font-plex-sans), "IBM Plex Sans", system-ui, sans-serif;
+  --font-serif: var(--font-instrument), "Instrument Serif", Georgia, serif;
+  --font-mono: var(--font-plex-mono), "IBM Plex Mono", ui-monospace, monospace;
+
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  --shadow-overlay: 0 16px 48px rgba(0, 0, 0, 0.45);
+  --rail: 240px;
+  --topbar: 64px;
+  --content-max: 1200px;
+}
+
+.surface-light {
+  color-scheme: light;
+  --bg: #F7F8FA;
+  --surface: #FFFFFF;
+  --surface-raised: #FFFFFF;
+  --surface-hover: #EEF1F5;
+  --border: #D8DEE6;
+  --border-strong: #BAC4D0;
+  --ink: #10161F;
+  --ink-secondary: #2A3442;
+  --mute: #52606F;
+  --faint: #5F6C7B;
+  --accent: #2F62C9;
+  --accent-hover: #2754AD;
+  --accent-press: #1F4591;
+  --accent-ink: #2F62C9;
+  --accent-wash: rgba(47, 98, 201, 0.08);
+  --positive: #146B50;
+  --positive-solid: #1D8C68;
+  --negative: #9B3F3F;
+  --negative-solid: #B85B5B;
+  --warning: #8A5A12;
+  --warning-ink: #8A5A12;
+  --info: #2F62C9;
+  --focus: #2F62C9;
+  --shadow-overlay: 0 16px 48px rgba(16, 22, 31, 0.12);
+  background: var(--bg);
+  color: var(--ink);
+}

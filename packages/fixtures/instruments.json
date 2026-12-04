@@ -1,0 +1,325 @@
+{
+  "asOf": "2026-12-03T21:00:00Z",
+  "source": "fixture",
+  "label": "Synthetic sample data",
+  "instruments": [
+    {
+      "symbol": "AAPL",
+      "name": "Apple Inc.",
+      "exchange": "NASDAQ",
+      "type": "Stock",
+      "sector": "Technology",
+      "industry": "Consumer Electronics",
+      "price": 231.4,
+      "changePct": 1.24,
+      "marketCap": 3420000000000,
+      "avgVolume": 51200000
+    },
+    {
+      "symbol": "MSFT",
+      "name": "Microsoft Corporation",
+      "exchange": "NASDAQ",
+      "type": "Stock",
+      "sector": "Technology",
+      "industry": "Software",
+      "price": 468.12,
+      "changePct": -0.38,
+      "marketCap": 3480000000000,
+      "avgVolume": 21400000
+    },
+    {
+      "symbol": "NVDA",
+      "name": "NVIDIA Corporation",
+      "exchange": "NASDAQ",
+      "type": "Stock",
+      "sector": "Technology",
+      "industry": "Semiconductors",
+      "price": 187.65,
+      "changePct": 2.11,
+      "marketCap": 4580000000000,
+      "avgVolume": 198000000
+    },
+    {
+      "symbol": "SPY",
+      "name": "SPDR S&P 500 ETF Trust",
+      "exchange": "NYSE Arca",
+      "type": "ETF",
+      "sector": "Broad Market",
+      "industry": "Large Blend",
+      "price": 612.3,
+      "changePct": 0.42,
+      "marketCap": null,
+      "avgVolume": 72000000
+    },
+    {
+      "symbol": "QQQ",
+      "name": "Invesco QQQ Trust",
+      "exchange": "NASDAQ",
+      "type": "ETF",
+      "sector": "Broad Market",
+      "industry": "Large Growth",
+      "price": 548.77,
+      "changePct": 0.61,
+      "marketCap": null,
+      "avgVolume": 41000000
+    },
+    {
+      "symbol": "JPM",
+      "name": "JPMorgan Chase & Co.",
+      "exchange": "NYSE",
+      "type": "Stock",
+      "sector": "Financials",
+      "industry": "Diversified Banks",
+      "price": 268.9,
+      "changePct": -0.22,
+      "marketCap": 746000000000,
+      "avgVolume": 9800000
+    },
+    {
+      "symbol": "XOM",
+      "name": "Exxon Mobil Corporation",
+      "exchange": "NYSE",
+      "type": "Stock",
+      "sector": "Energy",
+      "industry": "Integrated Oil & Gas",
+      "price": 118.34,
+      "changePct": 0.85,
+      "marketCap": 512000000000,
+      "avgVolume": 16500000
+    },
+    {
+      "symbol": "UNH",
+      "name": "UnitedHealth Group Inc.",
+      "exchange": "NYSE",
+      "type": "Stock",
+      "sector": "Health Care",
+      "industry": "Managed Health Care",
+      "price": 342.55,
+      "changePct": -1.73,
+      "marketCap": 318000000000,
+      "avgVolume": 5400000
+    },
+    {
+      "symbol": "AMZN",
+      "name": "Amazon.com Inc.",
+      "exchange": "NASDAQ",
+      "type": "Stock",
+      "sector": "Consumer Discretionary",
+      "industry": "Broadline Retail",
+      "price": 224.8,
+      "changePct": 0.94,
+      "marketCap": 2360000000000,
+      "avgVolume": 38000000
+    },
+    {
+      "symbol": "GOOGL",
+      "name": "Alphabet Inc. Class A",
+      "exchange": "NASDAQ",
+      "type": "Stock",
+      "sector": "Communication Services",
+      "industry": "Interactive Media",
+      "price": 208.65,
+      "changePct": 0.73,
+      "marketCap": 2550000000000,
+      "avgVolume": 31000000
+    },
+    {
+      "symbol": "META",
+      "name": "Meta Platforms Inc.",
+      "exchange": "NASDAQ",
+      "type": "Stock",
+      "sector": "Communication Services",
+      "industry": "Interactive Media",
+      "price": 612.4,
+      "changePct": -0.46,
+      "marketCap": 1550000000000,
+      "avgVolume": 14000000
+    },
+    {
+      "symbol": "TSLA",
+      "name": "Tesla Inc.",
+      "exchange": "NASDAQ",
+      "type": "Stock",
+      "sector": "Consumer Discretionary",
+      "industry": "Automobiles",
+      "price": 424.1,
+      "changePct": 3.18,
+      "marketCap": 1360000000000,
+      "avgVolume": 112000000
+    },
+    {
+      "symbol": "AVGO",
+      "name": "Broadcom Inc.",
+      "exchange": "NASDAQ",
+      "type": "Stock",
+      "sector": "Technology",
+      "industry": "Semiconductors",
+      "price": 218.75,
+      "changePct": 1.56,
+      "marketCap": 1020000000000,
+      "avgVolume": 26000000
+    },
+    {
+      "symbol": "LLY",
+      "name": "Eli Lilly and Company",
+      "exchange": "NYSE",
+      "type": "Stock",
+      "sector": "Health Care",
+      "industry": "Pharmaceuticals",
+      "price": 846.3,
+      "changePct": -0.64,
+      "marketCap": 802000000000,
+      "avgVolume": 3100000
+    },
+    {
+      "symbol": "V",
+      "name": "Visa Inc.",
+      "exchange": "NYSE",
+      "type": "Stock",
+      "sector": "Financials",
+      "industry": "Transaction Services",
+      "price": 342.18,
+      "changePct": 0.28,
+      "marketCap": 668000000000,
+      "avgVolume": 6500000
+    },
+    {
+      "symbol": "COST",
+      "name": "Costco Wholesale Corporation",
+      "exchange": "NASDAQ",
+      "type": "Stock",
+      "sector": "Consumer Staples",
+      "industry": "Consumer Staples Merchandise Retail",
+      "price": 914.55,
+      "changePct": 0.37,
+      "marketCap": 406000000000,
+      "avgVolume": 2100000
+    },
+    {
+      "symbol": "HD",
+      "name": "The Home Depot Inc.",
+      "exchange": "NYSE",
+      "type": "Stock",
+      "sector": "Consumer Discretionary",
+      "industry": "Home Improvement Retail",
+      "price": 412.9,
+      "changePct": -0.15,
+      "marketCap": 410000000000,
+      "avgVolume": 3800000
+    },
+    {
+      "symbol": "IWM",
+      "name": "iShares Russell 2000 ETF",
+      "exchange": "NYSE Arca",
+      "type": "ETF",
+      "sector": "Broad Market",
+      "industry": "Small Blend",
+      "price": 246.32,
+      "changePct": 0.58,
+      "marketCap": null,
+      "avgVolume": 29000000
+    },
+    {
+      "symbol": "DIA",
+      "name": "SPDR Dow Jones Industrial Average ETF Trust",
+      "exchange": "NYSE Arca",
+      "type": "ETF",
+      "sector": "Broad Market",
+      "industry": "Large Value",
+      "price": 448.76,
+      "changePct": 0.12,
+      "marketCap": null,
+      "avgVolume": 3400000
+    },
+    {
+      "symbol": "GLD",
+      "name": "SPDR Gold Shares",
+      "exchange": "NYSE Arca",
+      "type": "ETF",
+      "sector": "Commodities",
+      "industry": "Gold",
+      "price": 246.18,
+      "changePct": 0.44,
+      "marketCap": null,
+      "avgVolume": 7800000
+    }
+  ],
+  "watchlist": [
+    "AAPL",
+    "NVDA",
+    "SPY",
+    "JPM"
+  ],
+  "indices": [
+    {
+      "symbol": "SPX",
+      "name": "S&P 500",
+      "price": 6124.18,
+      "changePct": 0.38
+    },
+    {
+      "symbol": "NDX",
+      "name": "Nasdaq 100",
+      "price": 22146.52,
+      "changePct": 0.64
+    },
+    {
+      "symbol": "DJI",
+      "name": "Dow Jones",
+      "price": 44982.6,
+      "changePct": -0.11
+    },
+    {
+      "symbol": "VIX",
+      "name": "CBOE Volatility",
+      "price": 14.62,
+      "changePct": -3.24
+    }
+  ],
+  "analyses": [
+    {
+      "id": "an_01",
+      "symbol": "AAPL",
+      "title": "AAPL · Daily structure and levels",
+      "createdAt": "2026-12-03T14:26:00Z",
+      "depth": "deep",
+      "status": "fixture",
+      "sections": 6
+    },
+    {
+      "id": "an_02",
+      "symbol": "NVDA",
+      "title": "NVDA · Post-earnings base",
+      "createdAt": "2026-12-02T18:10:00Z",
+      "depth": "advanced",
+      "status": "fixture",
+      "sections": 7
+    },
+    {
+      "id": "an_03",
+      "symbol": "SPY",
+      "title": "SPY · Weekly context",
+      "createdAt": "2026-12-01T13:05:00Z",
+      "depth": "basic",
+      "status": "fixture",
+      "sections": 4
+    },
+    {
+      "id": "an_04",
+      "symbol": "JPM",
+      "title": "JPM · Range test",
+      "createdAt": "2026-11-28T16:42:00Z",
+      "depth": "deep",
+      "status": "fixture",
+      "sections": 6
+    }
+  ],
+  "usage": {
+    "plan": "Pro",
+    "creditsTotal": 60,
+    "creditsUsed": 22,
+    "creditsReserved": 0,
+    "analysesThisMonth": 12,
+    "resetAt": "2027-01-01T00:00:00Z"
+  }
+}

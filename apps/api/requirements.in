@@ -1,0 +1,8 @@
+fastapi>=0.116,<1
+uvicorn[standard]>=0.35,<1
+sqlalchemy>=2.0.40,<2.2
+psycopg[binary]>=3.2,<4
+pydantic>=2.9,<3
+jsonschema>=4.23,<5
+
+-e ../../packages/analytics

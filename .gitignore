@@ -1,0 +1,24 @@
+# Dependencies and build output
+**/node_modules/
+**/.next/
+**/.venv/
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+**/*.egg-info/
+**/.npm-cache/
+*.tsbuildinfo
+
+# Local runtime data and logs
+.dev/
+*.log
+*.pid
+*.sock
+
+# Secrets — never commit real environment files
+.env
+.env.*
+!**/.env.example
+
+# OS
+.DS_Store
