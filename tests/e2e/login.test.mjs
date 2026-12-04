@@ -140,7 +140,7 @@ test("no developer wording on any rendered page", async () => {
 
   const found = [];
   const pages = ["/", "/search", "/analyses", "/history", "/settings", "/settings/billing", "/analysis/NVDA", `/analyses/${id}`, "/analysis/NOPE", "/no-such-page"];
-  for (const path of [...pages, "signed-out:/sign-in", "signed-out:/terms", "signed-out:/privacy"]) {
+  for (const path of [...pages, "signed-out:/sign-in", "signed-out:/tools/risk-calculator?ticker=NVDA", "signed-out:/terms", "signed-out:/privacy"]) {
     const signedOut = path.startsWith("signed-out:");
     const response = await fetch(`${WEB}${path.replace("signed-out:", "")}`, { headers: signedOut ? {} : { cookie } });
     const text = readerText(await response.text());
@@ -156,4 +156,22 @@ test("no developer wording on any rendered page", async () => {
   assert.deepEqual(found, []);
   const missing = readerText(await (await fetch(`${WEB}/no-such-page`, { headers: { cookie } })).text());
   assert.match(missing, /We couldn.t find that page or ticker\. Ledgerline covers selected US stocks and ETFs\./);
+});
+
+test("a signed-out visitor can use the calculator, without prices", async () => {
+  const response = await fetch(`${WEB}/tools/risk-calculator?ticker=NVDA`, { redirect: "manual" });
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  const text = readerText(html);
+  assert.match(text, /Risk calculator/);
+  assert.match(text, /Research tool · not investment advice/);
+  assert.match(text, /Sign in free to see the daily ATR for NVDA/);
+  assert.match(text, /full evidence-based report on NVDA/);
+  assert.doesNotMatch(html, /187\.65|ATR14-1D/, "no prices for visitors");
+  assert.ok(html.includes("/sign-up?next=%2Fanalysis%2FNVDA"), "the ticker is carried to sign-up");
+  assert.match(html, /property="og:image"/);
+  assert.doesNotMatch(html, /name="robots" content="noindex/);
+  const image = await fetch(`${WEB}${html.match(/property="og:image" content="https?:\/\/[^/]+([^"]+)"/)[1].replaceAll("&amp;", "&")}`);
+  assert.equal(image.headers.get("content-type"), "image/png");
+  assert.match(await (await fetch(`${WEB}/robots.txt`)).text(), /Allow: \/tools\//);
 });

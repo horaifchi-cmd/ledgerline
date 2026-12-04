@@ -109,7 +109,7 @@ export function SignInView({ nextPath, state, urlError, demo, demoPending, pendi
       <p className="auth-note">
         Research tool · not investment advice
         <br />
-        <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a>
+        <a href="/tools/risk-calculator">Risk calculator</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a>
       </p>
       {demo ? (
         <button type="button" className="auth-demo" onClick={onDemo} disabled={demoPending}>
