@@ -188,13 +188,13 @@ developer terms on any rendered page. AI notes (prompt `m5-narrative-1.6`) retry
 once on 429, 503 or timeout. Gemini free tier on synthetic data passed 12 of 12
 (4 per depth), a small sample.
 
-### Free value — in review
+### Free value — merged (PR #7)
 
 Public `/tools/risk-calculator`, Free plan limits from
 `packages/plans/plans.json` (AI summary, 1D Basic and Deep, 3 copilot questions,
 30-day history), Regime checks marked passed or failed, phone-width chart.
-Known gap: the chart page computes its own structure, regime and scenarios in
-`apps/web/lib/analysis.ts`, which can disagree with the saved report.
+The chart page's separate browser analysis has since been removed: it reads
+`GET /v1/instruments/{symbol}/context`, the same engine run a Deep report stores.
 
 ### M6: History and notes (1.5 weeks) — shipped in fixture build
 

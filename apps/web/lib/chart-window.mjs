@@ -60,3 +60,29 @@ export function panWindow({ start, size, total, direction }) {
     size: bounds.size,
   };
 }
+
+/**
+ * Which level labels fit without overlapping. Levels arrive nearest first, so
+ * the closest ones keep their labels; every line is still drawn.
+ * @param {{ id: string, y: number }[]} rows
+ * @param {number} gap
+ */
+export function spacedLabels(rows, gap = 12) {
+  const kept = [];
+  for (const row of rows) {
+    if (kept.every((other) => Math.abs(other.y - row.y) >= gap)) kept.push(row);
+  }
+  return new Set(kept.map((row) => row.id));
+}
+
+/**
+ * The price range to draw: bars and the averages over them, so no line leaves
+ * the plot.
+ * @param {{ h: number, l: number }[]} bars
+ * @param {...(number | null)[]} series
+ * @returns {[number, number]}
+ */
+export function priceExtent(bars, ...series) {
+  const values = series.flat().filter((value) => typeof value === "number");
+  return [Math.min(...bars.map((bar) => bar.l), ...values), Math.max(...bars.map((bar) => bar.h), ...values)];
+}

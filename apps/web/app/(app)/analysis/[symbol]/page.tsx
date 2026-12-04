@@ -9,8 +9,9 @@ import {
   getMeta,
   getWatchlist,
   userMessage,
+  getChartContext,
 } from "@/lib/api";
-import { framesFromBars } from "@/lib/analysis";
+import { framesFrom } from "@/lib/chart-facts.mjs";
 import { ANALYSIS_TIMEFRAMES } from "@/lib/constants";
 import type { BarsResponse, Depth } from "@/lib/types";
 import { formatCompact, formatPercent, formatPrice, formatTimestamp, formatVolume } from "@/lib/format";
@@ -45,10 +46,12 @@ export default async function AnalysisPage({ params }: { params: Promise<{ symbo
     throw error;
   }
 
-  const [me, watchlist, meta, barResults] = await Promise.all([
+  const [me, watchlist, meta, context, barResults] = await Promise.all([
     getMe(),
     getWatchlist(),
     getMeta(),
+    // Without it the chart still draws; no reading is calculated here instead.
+    getChartContext(instrument.symbol).catch(() => null),
     Promise.allSettled(ANALYSIS_TIMEFRAMES.map((timeframe) => getBars(instrument.symbol, timeframe, 300))),
   ]);
 
@@ -59,7 +62,7 @@ export default async function AnalysisPage({ params }: { params: Promise<{ symbo
     (result): result is PromiseRejectedResult => result.status === "rejected",
   )?.reason;
 
-  const frames = framesFromBars(barResponses);
+  const frames = framesFrom(barResponses, context);
   const daily = frames.find((frame) => frame.id === "1D" && frame.facts)?.facts ?? frames.find((frame) => frame.facts)?.facts;
   const inWatchlist = watchlist.items.some((row) => row.symbol === instrument.symbol);
   const hasQuote =
@@ -153,9 +156,9 @@ export default async function AnalysisPage({ params }: { params: Promise<{ symbo
               <div><dt>Previous close</dt><dd className="num">{instrument.previousClose !== null ? formatPrice(instrument.previousClose) : "—"}</dd></div>
               <div><dt>Volume (avg)</dt><dd className="num">{formatVolume(instrument.avgVolume!)}</dd></div>
               <div><dt>Market cap</dt><dd className="num">{instrument.marketCap ? formatCompact(instrument.marketCap) : "—"}</dd></div>
-              <div><dt>RSI 14</dt><dd className="num">{daily.rsi.toFixed(1)}</dd></div>
+              <div><dt>RSI 14 · {daily.timeframe}</dt><dd className="num">{daily.rsi.toFixed(1)}</dd></div>
               <div><dt>ATR 14</dt><dd className="num">{formatPrice(daily.atr)}</dd></div>
-              <div><dt>Rel. volume</dt><dd className="num">{daily.relVolume.toFixed(2)}×</dd></div>
+              <div><dt>Rel. volume</dt><dd className="num">{daily.relVolume != null ? `${daily.relVolume.toFixed(2)}×` : "—"}</dd></div>
             </dl>
           ) : null}
 
@@ -170,7 +173,7 @@ export default async function AnalysisPage({ params }: { params: Promise<{ symbo
                     <h2 id="context-unavailable">Analysis context</h2>
                     <span className="badge warn">Pending history</span>
                   </div>
-                  <p className="context-copy">{COPY.chart.needHistory}</p>
+                  <p className="context-copy">{context ? COPY.chart.needHistory : COPY.chart.unavailable}</p>
                 </section>
               </aside>
             )}
@@ -186,7 +189,7 @@ export default async function AnalysisPage({ params }: { params: Promise<{ symbo
             ? `${frames.length} timeframes · ${frames[0].bars.length} per window · ${sourceLabel(frames[0].provenance.source)}`
             : "unavailable"}
         </span>
-        <span><b>Evidence</b> {daily?.evidence.length ?? 0} ids</span>
+        <span><b>Evidence</b> {daily?.evidence.length ?? 0} tags</span>
         <span><b>Version</b> {meta?.engineVersion ?? "—"}</span>
         <span style={{ marginLeft: "auto" }}>
           <Link href="/analyses" className="crumb-link">All analyses <IconArrow size={11} /></Link>

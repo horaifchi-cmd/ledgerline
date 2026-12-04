@@ -24,6 +24,8 @@ import type {
   CopilotAnswer,
 } from "./types";
 
+import type { ChartContext } from "./chart-facts.mjs";
+
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:8000";
 const TIMEOUT_MS = 6_000;
 // Generating a report may wait on up to three model calls, which the API keeps
@@ -238,6 +240,11 @@ export const getAnalysis = cache(
 export function getAnalysisPreview(symbol: string, timeframe: Timeframe, depth: "basic"): Promise<AnalysisPreview> {
   const params = new URLSearchParams({ timeframe, depth });
   return request<AnalysisPreview>(`/v1/analysis/${encodeURIComponent(symbol)}?${params.toString()}`);
+}
+
+/** The chart page's readings, from the report engine. */
+export function getChartContext(symbol: string): Promise<ChartContext> {
+  return request<ChartContext>(`/v1/instruments/${encodeURIComponent(symbol)}/context`);
 }
 
 export function createAnalysis(input: AnalysisCreate): Promise<AnalysisDetail> {
