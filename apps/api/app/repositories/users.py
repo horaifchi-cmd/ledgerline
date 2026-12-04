@@ -41,6 +41,7 @@ class Account:
     name: str | None
     entitlement: Entitlement
     profile: Profile
+    auth_provider: str | None = None
 
 
 def parse_user_id(raw: str) -> uuid.UUID:
@@ -78,6 +79,7 @@ def load_account(db: Session, user_id: uuid.UUID) -> Account:
         name=user.name,
         entitlement=entitlement,
         profile=profile,
+        auth_provider=user.auth_provider,
     )
 
 

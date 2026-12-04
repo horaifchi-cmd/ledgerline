@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from fastapi import Depends, Request
+from fastapi import Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
+from .config import settings
 from .db import get_db
 from .repositories import users
 from .session import SessionContext, require_session
@@ -31,11 +32,14 @@ def current_account(
     try:
         account = users.load_account(db, users.parse_user_id(session.user_id))
     except users.NotFound:
-        from fastapi import HTTPException
-
         raise HTTPException(
             status_code=401,
             detail={"code": "unauthorized", "message": "This session is no longer valid."},
         ) from None
+    if account.auth_provider == "demo" and not settings.demo_mode:
+        raise HTTPException(
+            status_code=401,
+            detail={"code": "unauthorized", "message": "The demo is switched off. Sign in to continue."},
+        )
     request.state.account = account
     return CurrentAccount(session=session, account=account)

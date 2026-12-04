@@ -80,6 +80,19 @@ class Settings:
     ai_max_cost_usd: Optional[float]
     ai_monthly_budget_usd: Optional[float]
     ai_effort: str
+    app_url: str
+    google_client_id: str
+    google_client_secret: str
+    oauth_redirect_url: str
+    email_provider: str
+    email_from: str
+    resend_api_key: str
+    magic_link_ttl_minutes: int
+    demo_mode: bool
+
+    @property
+    def google_configured(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret)
 
     @property
     def ai_configured(self) -> bool:
@@ -111,7 +124,23 @@ def load_settings() -> Settings:
     effort = os.environ.get("AI_EFFORT", "low").strip().lower()
     if effort not in AI_EFFORTS:
         effort = ""
+    app_url = (os.environ.get("APP_URL", "").strip() or "http://127.0.0.1:3000").rstrip("/")
+    try:
+        link_ttl = int(os.environ.get("MAGIC_LINK_TTL_MINUTES", "15"))
+    except ValueError:
+        link_ttl = 15
+    if link_ttl < 1 or link_ttl > 60:
+        link_ttl = 15
     return Settings(
+        app_url=app_url,
+        google_client_id=os.environ.get("GOOGLE_CLIENT_ID", "").strip(),
+        google_client_secret=os.environ.get("GOOGLE_CLIENT_SECRET", "").strip(),
+        oauth_redirect_url=os.environ.get("OAUTH_REDIRECT_URL", "").strip() or f"{app_url}/v1/auth/google/callback",
+        email_provider=os.environ.get("EMAIL_PROVIDER", "").strip().lower() or "console",
+        email_from=os.environ.get("EMAIL_FROM", "").strip(),
+        resend_api_key=os.environ.get("RESEND_API_KEY", "").strip(),
+        magic_link_ttl_minutes=link_ttl,
+        demo_mode=os.environ.get("DEMO_MODE", "").strip().lower() == "true",
         database_url=os.environ.get(
             "DATABASE_URL",
             "postgresql+psycopg://postgres@127.0.0.1:55432/ledgerline",

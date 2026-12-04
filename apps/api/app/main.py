@@ -28,11 +28,12 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from ledgerline_analytics.config import ENGINE_VERSION, METHOD_VERSION
 
+from .auth.safety import RedactSecrets
 from .config import settings
 from .db import SessionLocal
 from .providers import get_provider
 from .repositories import instruments as repo
-from .routers import account, analyses, instruments, meta, watchlist
+from .routers import account, analyses, auth, instruments, meta, watchlist
 
 logger = logging.getLogger("ledgerline.api")
 
@@ -40,6 +41,7 @@ VERSION = "0.6.0"
 
 
 def create_app() -> FastAPI:
+    logging.getLogger("uvicorn.access").addFilter(RedactSecrets())
     application = FastAPI(
         title="Ledgerline API",
         version=VERSION,
@@ -85,6 +87,7 @@ def create_app() -> FastAPI:
         )
 
     api = APIRouter(prefix="/v1")
+    api.include_router(auth.router)
     api.include_router(meta.router)
     api.include_router(instruments.router)
     api.include_router(account.router)
