@@ -134,3 +134,25 @@ def test_the_model_is_not_told_about_what_a_basic_report_lacks() -> None:
     assert '"label"' not in sent and "aligned_" not in sent
     deep = serialize_fact_bundle(demo_report("AAPL", "deep"))
     assert "4H" in deep and '"regime"' in deep
+
+
+def test_the_model_is_handed_trader_sentences() -> None:
+    from app.tools.measure_narration import demo_report
+
+    report = demo_report("NVDA", "deep")
+    sent = serialize_fact_bundle(report)
+    assert 'up 1.35% on the day' in sent
+    assert "below the current price" in sent and "above the current price" in sent
+    assert "timeframes point down" in sent
+    assert "RSI is 47.8, neutral" in sent
+    for machine in ('"score"', '"agreement"', '"distancePct"', '"percentDistance"', '"rsiLabel"'):
+        assert machine not in sent, machine
+    # The stored report is untouched.
+    assert report["levels"][0]["distancePct"] and report["regime"]["score"] == -3
+
+
+def test_level_distance_follows_the_sign() -> None:
+    from app.narration.prompt import _level_distance
+
+    assert _level_distance(-1.27) == "1.27% below the current price"
+    assert _level_distance(0.5) == "0.50% above the current price"

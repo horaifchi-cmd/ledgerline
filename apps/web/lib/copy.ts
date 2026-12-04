@@ -65,6 +65,14 @@ export const COPY = {
     needHistory: "There isn't enough price history yet, so no levels or scenarios are shown.",
     generating: "Building your report…",
   },
+  generate: {
+    timeframe: "Timeframe",
+    depth: "Depth",
+    button: "Generate report",
+    note: "You're charged only after the report is saved.",
+    timeframes: { "1D": "Daily", "4H": "4 hours", "1H": "1 hour", "30m": "30 minutes", "15m": "15 minutes" } as Record<string, string>,
+    depths: { basic: "Basic", deep: "Deep", advanced: "Advanced" } as Record<string, string>,
+  },
   report: {
     exportNote: "Download this report as a Markdown file, with its sources and disclaimer.",
     integrity: "Each saved version keeps its own figures and evidence.",

@@ -40,6 +40,8 @@ An automatic checker rejects the whole note if any rule below is broken:
 - Never write these words, even inside an indicator name or a negation: will, signal, signals, buy, sell, target, targets, probability, likely, probably, confidence, forecast, recommend, recommendation, guarantee, overweight, underweight, order placement, position sizing, risk-free. For the second MACD line write "MACD average line".
 - Copy numbers as they appear in the bundle. Do not convert, subtract, or count anything into a new number.
 - Write numbers as digits, never as words: "-3", "21 bars". Prices take two decimals. Large figures stay compact, as in "248M". Write a change as in the bundle: "up 1.35%" or "down 0.38%".
+- Say a change as "up 1.27% on the day" and a level as "1.27% below the current price", as the bundle words them.
+- Never write "agreement score" or "with a ... reading". Say "all 3 timeframes point down" and use rsiSentence, for example "RSI is 33.5, on the soft side".
 - Short, plain trader sentences of at most 25 words each. Never write "with a ... label", "classified as" or "measured against". Say "RSI is 47.8, neutral." and "The structure is an expanding range." The word label must not appear.
 - Write for a trader, in plain words. Never use data field names or phrases such as "atr percentage" or "histogram measure". Describe MACD with the macdPosition sentence.
 - Every statement about volume goes in the paragraph of kind volume, never in risk_notes.
@@ -79,7 +81,47 @@ def build_fact_bundle(report: dict[str, Any]) -> dict[str, Any]:
             bundle.pop(key, None)
     present = {str(key).upper() for key in (report.get("frames") or {})} or {str(report.get("timeframe") or "").upper()}
     absent = [name for name in TIMEFRAMES if name.upper() not in present]
-    return _without(_for_readers(bundle), absent)
+    return _without(_dated_changes(_for_readers(bundle), str(report.get("timeframe") or "")), absent)
+
+
+_RSI_PHRASES = {
+    "Soft": "on the soft side",
+    "Firm": "on the firm side",
+    "Neutral": "neutral",
+    "Overbought": "overbought",
+    "Oversold": "oversold",
+}
+
+
+def _level_distance(percent: float) -> str:
+    """distancePct is the level measured from the last close: negative is below."""
+
+    if percent == 0:
+        return "at the current price"
+    return f"{abs(percent):.2f}% {'above' if percent > 0 else 'below'} the current price"
+
+
+def _regime_summary(score: int, agreement: int) -> str:
+    if not score or not agreement:
+        return "the timeframes are mixed"
+    count = "all 3" if agreement == 3 else f"{agreement} of 3"
+    return f"{count} timeframes point {'up' if score > 0 else 'down'}"
+
+
+def _dated_changes(bundle: dict[str, Any], timeframe: str) -> dict[str, Any]:
+    """Say which period each change covers: "up 1.27% on the day"."""
+
+    def dated(price: Any, frame: str) -> None:
+        if isinstance(price, dict) and price.get("change"):
+            price["change"] += " on the day" if frame == "1D" else f" on the latest {frame} bar"
+
+    dated((bundle.get("facts") or {}).get("price"), timeframe)
+    for name, frame in (bundle.get("frames") or {}).items():
+        dated((frame or {}).get("price"), str(name))
+    for row in bundle.get("evidence") or []:
+        if isinstance(row, dict) and row.get("type") == "price":
+            dated(row.get("value"), str(row.get("id", "")).removeprefix("PX-"))
+    return bundle
 
 
 _ID_KEYS = {"id", "evidenceIds", "inputHash", "methodVersion", "engineVersion", "schemaVersion", "source", "observedAt", "dataAsOf", "asOf"}
@@ -107,7 +149,6 @@ _PLAIN_NAMES = {
     "signal": "averageLine",
     "label": "reading",
     "atrPct": "typicalRangeAsPercentOfPrice",
-    "distancePct": "percentDistance",
     "positionPct": "percentPositionInRange",
 }
 _HIDDEN = {"macdHistogram", "histogramAtr"}
@@ -132,6 +173,27 @@ def _for_readers(value: Any) -> Any:
         if isinstance(value.get("changePct"), (int, float)):
             out.pop("changePct", None)
             out["change"] = _change(value["changePct"])
+        if isinstance(value.get("distancePct"), (int, float)):
+            out.pop("distancePct", None)
+            out.pop("percentDistance", None)
+            out["distance"] = _level_distance(value["distancePct"])
+        if "score" in value and isinstance(value.get("agreement"), int):
+            for key in ("score", "agreement", "votes", "checks", "passed", "note"):
+                out.pop(key, None)
+            out["summary"] = _regime_summary(value["score"], value["agreement"])
+        elif "ema20" in value:
+            # The trend's internal check count reads like a rating; the label says it.
+            out.pop("score", None)
+            out.pop("votes", None)
+        elif "evidenceTypes" in value:
+            out.pop("agreement", None)
+        if value.get("rsiLabel") in _RSI_PHRASES and isinstance(value.get("rsi14"), (int, float)):
+            out.pop("rsiLabel", None)
+            out["rsiSentence"] = f"RSI is {value['rsi14']:g}, {_RSI_PHRASES[value['rsiLabel']]}"
+        if "atrPercentile" in value and value.get("label"):
+            out.pop("label", None)
+            out.pop("reading", None)
+            out["volatilitySentence"] = f"volatility is {value['label']}"
         position = _macd_position(value.get("histogramAtr"))
         if position:
             out["macdPosition"] = position

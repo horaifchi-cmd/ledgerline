@@ -112,18 +112,19 @@ export default async function AnalysisPage({ params }: { params: Promise<{ symbo
           </span>
         </div>
         <div className="head-actions">
-          {hasQuote ? (
-            <GenerateButton
-              symbol={instrument.symbol}
-              defaultTimeframe={me.profile.defaultTimeframe}
-              defaultDepth={depth}
-              timeframes={availableTimeframes}
-              depths={availableDepths}
-            />
-          ) : null}
           <WatchlistToggle symbol={instrument.symbol} inWatchlist={inWatchlist} />
         </div>
       </div>
+
+      {hasQuote ? (
+        <GenerateButton
+          symbol={instrument.symbol}
+          defaultTimeframe={me.profile.defaultTimeframe}
+          defaultDepth={depth}
+          timeframes={availableTimeframes}
+          depths={availableDepths}
+        />
+      ) : null}
 
       {frames.length === 0 ? (
         <section className="card empty-panel section" aria-labelledby="no-bars">
