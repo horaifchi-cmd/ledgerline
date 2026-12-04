@@ -25,9 +25,9 @@ import type {
 
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:8000";
 const TIMEOUT_MS = 6_000;
-// Generating a report may wait on up to two model calls (AI_TIMEOUT_SECONDS each,
-// 60 by default). Giving up early would hide a run the API still completes and charges.
-const GENERATION_TIMEOUT_MS = 150_000;
+// Generating a report may wait on up to three model calls, which the API keeps
+// within 225 seconds. Giving up early would hide a run the API still completes and charges.
+const GENERATION_TIMEOUT_MS = 240_000;
 
 export class ApiError extends Error {
   constructor(

@@ -91,6 +91,17 @@ def _reset_account_artifacts() -> None:
         db.commit()
 
 
+@pytest.fixture(autouse=True)
+def retry_pauses(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """Record backoff waits instead of sleeping through them."""
+
+    from app.narration import service
+
+    waits: list[float] = []
+    monkeypatch.setattr(service, "sleep", waits.append)
+    return waits
+
+
 @pytest.fixture(scope="session", autouse=True)
 def accounts() -> None:
     with SessionLocal() as db:

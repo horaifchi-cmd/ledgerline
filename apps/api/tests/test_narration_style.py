@@ -8,7 +8,7 @@ import pytest
 
 from app.narration import generate_narrative
 from app.narration.prompt import serialize_fact_bundle
-from app.narration.style import round_prose
+from app.narration.style import compact, digits, polish
 from app.narration.validate import validate_narrative
 from tests.test_narration import FakeProvider, _report, _valid_payload
 
@@ -64,8 +64,51 @@ def test_field_names_are_rejected(text: str) -> None:
 
 
 def test_prose_is_rounded_but_versions_and_dates_are_not() -> None:
-    assert round_prose("Resistance at 188.2553, MACD -1.4203, volume 15,577,063.5001.") == "Resistance at 188.26, MACD -1.42, volume 15,577,063.50."
-    assert round_prose("Engine 1.0.1 on 2026-12-03T21:00:00.000Z at 3.4") == "Engine 1.0.1 on 2026-12-03T21:00:00.000Z at 3.4"
+    assert polish("Resistance at 188.2553, MACD -1.4203.") == "Resistance at 188.26, MACD -1.42."
+    assert polish("Engine 1.0.1 on 2026-12-03T21:00:00.000Z at 3.4") == "Engine 1.0.1 on 2026-12-03T21:00:00.000Z at 3.4"
+
+
+def test_large_numbers_prices_and_percentages_are_written_for_traders() -> None:
+    assert polish("Median volume 248036159.5, value 3,480,000,000,000.") == "Median volume 248M, value 3.48T."
+    assert polish("Support 186.5, ATR 3.4, RSI 47.8.", {186.5, 3.4}) == "Support 186.50, ATR 3.40, RSI 47.8."
+    assert polish("up 1.35 percent, 22 percent of range") == "up 1.35%, 22 percent of range"
+    assert (compact(15_577_063), compact(1_234_567), compact(950)) == ("15.6M", "1.23M", "950")
+
+
+def test_spelled_numbers_become_digits() -> None:
+    assert digits("a score of negative three over twenty-one bars") == "a score of -3 over 21 bars"
+    assert digits("one of three timeframes") == "one of 3 timeframes"
+
+
+def test_spelled_numbers_are_checked_like_digits() -> None:
+    payload = _with("momentum", "The reading has held for ninety-seven bars on this series.")
+    result = generate_narrative(_report(), provider=FakeProvider([json.dumps(payload)]))
+    assert any(issue["code"] == "unsupported_number" for issue in result.narrative["validation"]["issues"])
+
+
+@pytest.mark.parametrize("text,ok", [
+    ("Median volume is 15.6M on the stored bars.", True),
+    ("Median volume is 15.58M on the stored bars.", True),
+    ("Median volume is 16M on the stored bars.", False),
+    ("Median volume is 15.9M on the stored bars.", False),
+    ("Median volume is 15.6B on the stored bars.", False),
+])
+def test_compact_figures_must_match_the_exact_value(text: str, ok: bool) -> None:
+    assert ("unsupported_number" not in _codes(_with("volume", text))) is ok
+
+
+def test_a_change_cannot_point_the_wrong_way() -> None:
+    assert "wrong_direction" in _codes(_with("momentum", "Price is up 0.21% on the latest stored bar."))
+    assert "wrong_direction" not in _codes(_with("momentum", "Price is down 0.21% on the latest stored bar."))
+
+
+@pytest.mark.parametrize("text,code", [
+    ("RSI14 reads 43.4 with a neutral label on this series.", "stiff_phrase"),
+    ("The volume is classified as normal on this series.", "stiff_phrase"),
+    ("word " * 31 + ".", "sentence_too_long"),
+])
+def test_tone(text: str, code: str) -> None:
+    assert code in _codes(_with("momentum", text))
 
 
 def test_stored_note_is_rounded_and_the_report_keeps_exact_values() -> None:

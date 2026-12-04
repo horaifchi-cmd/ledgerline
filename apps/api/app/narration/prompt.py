@@ -13,6 +13,7 @@ from typing import Any
 from ledgerline_analytics.hashing import canonical_json
 
 from .schema import NARRATIVE_PROMPT_VERSION
+from .style import compact
 
 FACT_BUNDLE_OPEN = "<fact_bundle>"
 FACT_BUNDLE_CLOSE = "</fact_bundle>"
@@ -35,7 +36,9 @@ This is research, not investment advice. The model may not add a scenario or an 
 
 An automatic checker rejects the whole note if any rule below is broken:
 - Never write these words, even inside an indicator name or a negation: will, signal, signals, buy, sell, target, targets, probability, likely, probably, confidence, forecast, recommend, recommendation, guarantee, overweight, underweight, order placement, position sizing, risk-free. For the second MACD line write "MACD average line".
-- Copy numbers as they appear in the bundle, with at most two decimals for prices and percentages. Do not convert, subtract, or count anything into a new number.
+- Copy numbers as they appear in the bundle. Do not convert, subtract, or count anything into a new number.
+- Write numbers as digits, never as words: "-3", "21 bars". Prices take two decimals. Large figures stay compact, as in "248M". Write a change as in the bundle: "up 1.35%" or "down 0.38%".
+- Short, plain trader sentences of at most 25 words each. Never write "with a ... label", "classified as" or "measured against". Say "RSI is 47.8, neutral."
 - Write for a trader, in plain words. Never use data field names or phrases such as "atr percentage" or "histogram measure". Describe MACD with the macdPosition sentence.
 - Every statement about volume goes in the paragraph of kind volume, never in risk_notes.
 - Never call a metric unavailable if the bundle gives a value for it.
@@ -77,11 +80,15 @@ _PLAIN_NAMES = {
     "macdSignal": "macdAverageLine",
     "signal": "averageLine",
     "atrPct": "typicalRangeAsPercentOfPrice",
-    "changePct": "percentChange",
     "distancePct": "percentDistance",
     "positionPct": "percentPositionInRange",
 }
 _HIDDEN = {"macdHistogram", "histogramAtr"}
+_LARGE_NUMBER = 1_000_000
+
+
+def _change(value: float) -> str:
+    return f"{'up' if value > 0 else 'down' if value < 0 else 'unchanged'} {abs(value):.2f}%"
 
 
 def _macd_position(histogram_atr: Any) -> str | None:
@@ -95,12 +102,17 @@ def _macd_position(histogram_atr: Any) -> str | None:
 def _for_readers(value: Any) -> Any:
     if isinstance(value, dict):
         out = {_PLAIN_NAMES.get(key, key): _for_readers(item) for key, item in value.items() if key not in _HIDDEN}
+        if isinstance(value.get("changePct"), (int, float)):
+            out.pop("changePct", None)
+            out["change"] = _change(value["changePct"])
         position = _macd_position(value.get("histogramAtr"))
         if position:
             out["macdPosition"] = position
         return out
     if isinstance(value, (list, tuple)):
         return [_for_readers(item) for item in value]
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and abs(value) >= _LARGE_NUMBER:
+        return compact(value)
     if isinstance(value, float):
         return round(value, 2)
     return value
@@ -139,6 +151,9 @@ _REPAIR_HINTS = {
     "contradictory_availability": "do not call a metric unavailable when you also give its value",
     "headline_repeated": "the structure paragraph must not restate the headline",
     "field_name_language": "replace data field names with plain words",
+    "sentence_too_long": "split long sentences; at most 25 words each",
+    "stiff_phrase": "do not write classified as, measured against, or with a ... label",
+    "wrong_direction": "check whether each change is up or down",
     "advice_language": "remove banned words, including signal",
     "unsupported_number": "use only numbers present in the bundle",
     "unknown_symbol": "do not write evidence IDs or other capitalised codes in prose",

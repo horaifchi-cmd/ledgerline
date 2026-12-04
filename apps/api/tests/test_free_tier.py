@@ -83,7 +83,7 @@ def test_free_provider_runs_at_zero_cost(monkeypatch, env) -> None:
 
 
 def test_free_tier_stops_at_the_request_limit_and_counts_failures(monkeypatch) -> None:
-    config = _config(monkeypatch, AI_FREE_TIER="true", AI_MONTHLY_REQUEST_LIMIT="2")
+    config = _config(monkeypatch, AI_FREE_TIER="true", AI_MONTHLY_REQUEST_LIMIT="3")  # a 503 is retried once
     assert _run(FakeProvider([ProviderError("model_http_error", "busy", 503)]), config).status == "unavailable"
     assert _run(Free(config), config).status == "ok"
     provider = Free(config)
