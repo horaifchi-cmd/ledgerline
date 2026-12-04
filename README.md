@@ -48,6 +48,22 @@ insufficient-history and outage states.
   when `features.export` is granted, soft-deleted, and restored. Regeneration
   appends an immutable version and charges once; it never edits the old report.
 
+## AI research note
+
+Off by default. To turn it on, copy the AI block from `apps/api/.env.example`
+into `apps/api/.env`, set `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, both token
+rates and `AI_MONTHLY_BUDGET_USD`, apply the new migration
+(`python -m app.seed_dev`), and start the API with `npm run api:dev`.
+
+```bash
+cd apps/api
+ENV_FILE=.env .venv/bin/python -m app.tools.measure_narration --runs 10   # billed
+ENV_FILE=.env .venv/bin/python -m pytest -q tests/test_live_narration.py  # billed
+ENV_FILE=.env .venv/bin/python -m app.tools.narrate_version <version_id>  # demo data, billed
+```
+
+Run the live test against a test database: the suite writes to `DATABASE_URL`.
+
 ## Run it locally
 
 Requirements: Node 22+, Python 3.12+.

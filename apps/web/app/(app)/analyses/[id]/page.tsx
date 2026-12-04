@@ -85,9 +85,7 @@ function NarrativeCard({ narrative }: { narrative: AnalysisNarrative }) {
           </>
         ) : (
           <div className="narrative-unavailable" role="status">
-            <p><strong>Model narration is not shown.</strong></p>
-            <p>{narrative.reason?.message ?? "The model response could not be validated against the stored evidence."}</p>
-            <p>The deterministic sections below remain the authoritative analysis. No model text is rendered here.</p>
+            <p>The written summary isn&apos;t available for this report. Every finding below is complete and cited.</p>
           </div>
         )}
       </div>

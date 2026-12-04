@@ -31,12 +31,20 @@ Rules:
 7. Return one JSON object matching the requested schema and nothing else.
 8. If the bundle is insufficient for a claim, say the evidence is insufficient rather than filling the gap.
 
-This is research, not investment advice. The model may not add a scenario or an observation."""
+This is research, not investment advice. The model may not add a scenario or an observation.
+
+An automatic checker rejects the whole note if any rule below is broken:
+- Never write these words, even inside an indicator name or a negation: will, signal, signals, buy, sell, target, targets, probability, likely, probably, confidence, forecast, recommend, recommendation, guarantee, overweight, underweight, order placement, position sizing, risk-free. For the second MACD line write "MACD average line".
+- Copy numbers exactly as they appear in the bundle. Do not round, convert, subtract, or count anything into a new number.
+- Write indicator names without a space before the period, for example EMA20, RSI14, ATR14.
+- The only capitalised abbreviations allowed are the instrument's ticker and standard terms such as ATR, EMA, SMA, RSI, MACD, ETF, USD and UTC.
+- Name only timeframes that appear in the bundle.
+- Put evidence IDs only in the evidenceIds fields, never inside the prose. That includes any part of an ID such as LVL, PX or RVOL: in prose, say "the nearest resistance level" or "relative volume" instead."""
 
 def build_fact_bundle(report: dict[str, Any]) -> dict[str, Any]:
     """Select the frozen fields the narrative is allowed to see."""
 
-    return {
+    bundle = {
         "symbol": report.get("symbol"),
         "timeframe": report.get("timeframe"),
         "timeframeLabel": report.get("timeframeLabel"),
@@ -55,6 +63,20 @@ def build_fact_bundle(report: dict[str, Any]) -> dict[str, Any]:
         "evidence": report.get("evidence"),
         "limitations": report.get("limitations"),
     }
+    return _neutral_names(bundle)
+
+
+# Models echo field names. These ones contain a word the validator bans, so the
+# copy sent to the model renames them. The stored report is unchanged.
+_RENAMED_FIELDS = {"macdSignal": "macdAverageLine"}
+
+
+def _neutral_names(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {_RENAMED_FIELDS.get(key, key): _neutral_names(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_neutral_names(item) for item in value]
+    return value
 
 def serialize_fact_bundle(report: dict[str, Any]) -> str:
     """Canonical JSON with a hard boundary around untrusted values."""
@@ -71,8 +93,9 @@ def build_user_prompt(report: dict[str, Any]) -> str:
         f"{report.get('timeframe')}.\n\n"
         f"{FACT_BUNDLE_OPEN}\n{serialize_fact_bundle(report)}\n{FACT_BUNDLE_CLOSE}\n\n"
         "Allowed evidence IDs: " + ", ".join(evidence_ids) + ".\n\n"
-        "Return JSON with: schemaVersion set to \"1.0\"; a headline object; and 4 to 6 "
-        "paragraphs. Every headline and paragraph must carry 1 to 6 allowed evidence IDs. "
+        "Return JSON with: schemaVersion set to \"1.0\"; a headline object whose text is "
+        "8 to 160 characters; and 4 to 6 paragraphs, each 20 to 900 characters. "
+        "Every headline and paragraph must carry 1 to 6 different allowed evidence IDs. "
         "Use these paragraph kinds at least once: summary, regime, structure, levels, "
         "momentum, risk_notes, uncertainty. Add multi_timeframe only when the bundle has "
         "multiple frames. State conflicts and missing evidence plainly. Do not produce "

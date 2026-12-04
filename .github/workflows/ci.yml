@@ -30,6 +30,24 @@ jobs:
 
   api:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: ledgerline
+          # Throwaway CI database, reachable only from this job.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ledgerline"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres@127.0.0.1:5432/ledgerline
+      TEST_DATABASE_URL: postgresql+psycopg://postgres@127.0.0.1:5432/ledgerline
+      SESSION_SECRET: ci-only-session-secret-which-is-long-enough-000000
     defaults:
       run:
         working-directory: apps/api
@@ -39,4 +57,9 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.in pytest httpx
+      - name: Apply migrations and demo seed
+        run: python -m app.seed_dev
       - run: python -m pytest -q
+      - name: Analytics engine tests
+        run: python -m pytest -q
+        working-directory: packages/analytics

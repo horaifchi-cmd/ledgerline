@@ -41,6 +41,15 @@ export DATABASE_URL='postgresql+psycopg://postgres@127.0.0.1:55432/ledgerline'
 `migrations/0001_init.sql`, `migrations/0002_m6_history.sql`, and
 `seeds/demo.sql` through psycopg.
 
+## Narration
+
+`AI_PROVIDER=anthropic` uses the official SDK; `openai-compatible` uses chat
+completions. Every billed call is written to `ai_spend`
+(`migrations/0003_ai_spend.sql`). See `.env.example` for the settings. The API
+loads a `.env` file only when `ENV_FILE` names it. Limits: the monthly check
+precedes each call, so one request can overshoot; a timed-out call returns no
+usage and is not counted; the per-user generation lock covers one process.
+
 ## Endpoints
 
 | Method | Path | Auth | Notes |

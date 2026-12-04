@@ -11,7 +11,7 @@
     "test:tokens": "node --test tests/tokens.test.mjs",
     "test:api": "cd apps/api && .venv/bin/python -m pytest -q",
     "test": "npm run test:tokens && npm run test:web && npm run test:api",
-    "api:dev": "cd apps/api && .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload",
+    "api:dev": "cd apps/api && ENV_FILE=.env .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload",
     "api:docs": "open http://127.0.0.1:8000/docs"
   }
 }

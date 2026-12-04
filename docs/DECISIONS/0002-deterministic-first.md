@@ -1,6 +1,6 @@
 # ADR-0002: Deterministic calculations, AI narration only
 
-Status: proposed.
+Status: accepted (implemented in M5 and Stage A).
 Date: 2026-12-03.
 
 ## Context
@@ -28,6 +28,15 @@ The model never:
 - The product still works when the model is down.
 - More engineering in the fact bundle and validators, less prompt tuning.
 - Some narrative flexibility is lost; that is acceptable for trust.
+
+## Implementation
+
+Narration runs through a native Anthropic provider or an OpenAI-compatible one.
+Claude's structured outputs accept only part of JSON Schema, so the request
+carries a relaxed copy; every reply is validated against the full schema, then
+evidence, number, wording, ticker and timeframe checks. A rejected note is
+dropped whole. Spend is recorded per billed call and capped per report and per
+calendar month.
 
 ## Alternatives considered
 

@@ -25,6 +25,9 @@ import type {
 
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:8000";
 const TIMEOUT_MS = 6_000;
+// Generating a report may wait on up to two model calls (AI_TIMEOUT_SECONDS each,
+// 60 by default). Giving up early would hide a run the API still completes and charges.
+const GENERATION_TIMEOUT_MS = 150_000;
 
 export class ApiError extends Error {
   constructor(
@@ -43,7 +46,7 @@ async function cookieHeader(): Promise<string> {
   return token ? `${SESSION_COOKIE}=${token}` : "";
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function request<T>(path: string, init: RequestInit = {}, timeoutMs = TIMEOUT_MS): Promise<T> {
   const headers = new Headers(init.headers);
   const cookie = await cookieHeader();
   if (cookie) headers.set("cookie", cookie);
@@ -56,9 +59,16 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       ...init,
       headers,
       cache: "no-store",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
-  } catch {
+  } catch (error) {
+    if (timeoutMs !== TIMEOUT_MS && error instanceof Error && error.name === "TimeoutError") {
+      throw new ApiError(
+        504,
+        "generation_timeout",
+        "This report is taking longer than expected. Check History before running it again.",
+      );
+    }
     throw new ApiError(
       503,
       "api_unavailable",
@@ -206,7 +216,7 @@ export function regenerateAnalysis(analysisId: string, input: AnalysisRegenerate
     method: "POST",
     headers: { "idempotency-key": input.idempotencyKey ?? crypto.randomUUID() },
     body: JSON.stringify({ timeframe: input.timeframe, depth: input.depth }),
-  });
+  }, GENERATION_TIMEOUT_MS);
 }
 
 export function compareAnalysis(analysisId: string, fromVersion: number, toVersion: number): Promise<AnalysisCompare> {
@@ -232,7 +242,7 @@ export function createAnalysis(input: AnalysisCreate): Promise<AnalysisDetail> {
       timeframe: input.timeframe,
       depth: input.depth,
     }),
-  });
+  }, GENERATION_TIMEOUT_MS);
 }
 
 export function askCopilot(analysisId: string, question: string): Promise<CopilotAnswer> {

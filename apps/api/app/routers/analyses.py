@@ -158,6 +158,11 @@ def create_analysis(
             detail={"code": "idempotency_key_invalid", "message": "Idempotency-Key must be 200 characters or fewer."},
         )
 
+    with analysis_repo.generation_lock(account.account.user_id):
+        return _create_locked(body, key, account, db)
+
+
+def _create_locked(body: AnalysisCreate, key: str, account: CurrentAccount, db: Session) -> AnalysisDetailOut:
     replay = analysis_repo.by_idempotency(db, account.account.user_id, key)
     if replay is not None:
         return _detail(replay)
@@ -200,6 +205,10 @@ def create_analysis(
             },
         )
 
+    try:
+        analysis_repo.require_credits(db, account.account.user_id, cost)
+    except analysis_repo.InsufficientCredits as error:
+        raise _insufficient_credits(error) from error
     narration = generate_narrative(report.payload)
     narrated_report = {**report.payload, "narrative": narration.narrative}
     data_as_of = datetime.fromisoformat(report.payload["dataAsOf"].replace("Z", "+00:00")).astimezone(UTC)
@@ -234,15 +243,7 @@ def create_analysis(
             bundle=bundle,
         )
     except analysis_repo.InsufficientCredits as error:
-        raise HTTPException(
-            status_code=402,
-            detail={
-                "code": "insufficient_credits",
-                "message": f"This run needs {error.required} credits; {error.remaining} remain.",
-                "creditsRequired": error.required,
-                "creditsRemaining": error.remaining,
-            },
-        ) from error
+        raise _insufficient_credits(error) from error
     return _detail(stored)
 
 @router.get("/analyses/{analysis_id}", response_model=AnalysisDetailOut)
@@ -295,6 +296,18 @@ def _analysis_uuid(value: str) -> uuid.UUID:
             status_code=404,
             detail={"code": "analysis_not_found", "message": "No analysis with that id."},
         ) from None
+
+def _insufficient_credits(error: analysis_repo.InsufficientCredits) -> HTTPException:
+    return HTTPException(
+        status_code=402,
+        detail={
+            "code": "insufficient_credits",
+            "message": f"This run needs {error.required} credits; {error.remaining} remain.",
+            "creditsRequired": error.required,
+            "creditsRemaining": error.remaining,
+        },
+    )
+
 
 def _not_found() -> HTTPException:
     return HTTPException(
@@ -393,6 +406,16 @@ def regenerate_analysis(
             detail={"code": "idempotency_key_invalid", "message": "Idempotency-Key must be 200 characters or fewer."},
         )
     parsed = _analysis_uuid(analysis_id)
+    with analysis_repo.generation_lock(account.account.user_id):
+        return _regenerate_locked(parsed, body, key, account, db)
+
+
+def _regenerate_locked(
+    parsed: uuid.UUID, body: AnalysisRegenerate, key: str, account: CurrentAccount, db: Session
+) -> AnalysisDetailOut:
+    replay = analysis_repo.regeneration_replay(db, account.account.user_id, parsed, key)
+    if replay is not None:
+        return _detail(replay)
     stored = analysis_repo.get(db, account.account.user_id, parsed)
     if stored is None:
         raise _not_found()
@@ -422,6 +445,10 @@ def regenerate_analysis(
                 "required": 260,
             },
         )
+    try:
+        analysis_repo.require_credits(db, account.account.user_id, cost)
+    except analysis_repo.InsufficientCredits as error:
+        raise _insufficient_credits(error) from error
     narration = generate_narrative(report.payload)
     narrated_report = {**report.payload, "narrative": narration.narrative}
     data_as_of = datetime.fromisoformat(report.payload["dataAsOf"].replace("Z", "+00:00")).astimezone(UTC)
@@ -456,15 +483,7 @@ def regenerate_analysis(
             bundle=bundle,
         )
     except analysis_repo.InsufficientCredits as error:
-        raise HTTPException(
-            status_code=402,
-            detail={
-                "code": "insufficient_credits",
-                "message": f"This run needs {error.required} credits; {error.remaining} remain.",
-                "creditsRequired": error.required,
-                "creditsRemaining": error.remaining,
-            },
-        ) from error
+        raise _insufficient_credits(error) from error
     if regenerated is None:
         raise _not_found()
     return _detail(regenerated)
