@@ -8,6 +8,7 @@ export const ERRORS = {
   google_unavailable: "Google sign-in isn't available right now. Use an email link instead.",
   email_failed: "We couldn't send the email just now. Please try again.",
   invalid_email: "Enter a valid email address.",
+  code_invalid: "That code isn't right or has expired. Check the latest email, or ask for a new one.",
   demo_failed: "The demo couldn't open. Please try again.",
   unavailable: "Sign-in is unavailable for a moment. Please try again.",
 };

@@ -87,6 +87,10 @@ class Settings:
     email_provider: str
     email_from: str
     resend_api_key: str
+    smtp_host: str
+    smtp_port: int
+    smtp_username: str
+    smtp_password: str
     magic_link_ttl_minutes: int
     demo_mode: bool
 
@@ -131,7 +135,16 @@ def load_settings() -> Settings:
         link_ttl = 15
     if link_ttl < 1 or link_ttl > 60:
         link_ttl = 15
+    try:
+        smtp_port = int(os.environ.get("SMTP_PORT", "465"))
+    except ValueError:
+        smtp_port = 465
     return Settings(
+        smtp_host=os.environ.get("SMTP_HOST", "").strip() or "smtp.gmail.com",
+        smtp_port=smtp_port,
+        smtp_username=os.environ.get("SMTP_USERNAME", "").strip(),
+        # Google shows app passwords in groups; the spaces are not part of them.
+        smtp_password=os.environ.get("SMTP_PASSWORD", "").replace(" ", ""),
         app_url=app_url,
         google_client_id=os.environ.get("GOOGLE_CLIENT_ID", "").strip(),
         google_client_secret=os.environ.get("GOOGLE_CLIENT_SECRET", "").strip(),

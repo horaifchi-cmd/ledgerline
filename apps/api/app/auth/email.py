@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from email.message import EmailMessage
 import json
+import smtplib
+import ssl
 from typing import Protocol
 from urllib.error import URLError
 from urllib.parse import urlsplit
@@ -18,14 +21,28 @@ class EmailError(Exception):
 
 
 class EmailSender(Protocol):
-    def send_sign_in_link(self, *, to: str, link: str, minutes: int) -> None: ...
+    def send_sign_in_link(self, *, to: str, link: str, code: str, minutes: int) -> None: ...
+
+
+def _subject(code: str) -> str:
+    return f"{code} is your Ledgerline sign-in code"
+
+
+def _body(link: str, code: str, minutes: int) -> str:
+    return (
+        f"Your Ledgerline sign-in code is: {code}\n\n"
+        f"Type it on the sign-in page, or open this link:\n{link}\n\n"
+        f"Both work once and expire in {minutes} minutes. "
+        "If you didn't ask for this, you can ignore the email."
+    )
 
 
 class ConsoleSender:
     """Development only: prints the link to the API console."""
 
-    def send_sign_in_link(self, *, to: str, link: str, minutes: int) -> None:
+    def send_sign_in_link(self, *, to: str, link: str, code: str, minutes: int) -> None:
         print(f"[ledgerline] sign-in link for {to} (expires in {minutes} min): {link}", flush=True)
+        print(f"[ledgerline] sign-in code for {to}: {code}", flush=True)
 
 
 class ResendSender:
@@ -33,16 +50,12 @@ class ResendSender:
         self._api_key = api_key
         self._sender = sender
 
-    def send_sign_in_link(self, *, to: str, link: str, minutes: int) -> None:
+    def send_sign_in_link(self, *, to: str, link: str, code: str, minutes: int) -> None:
         body = {
             "from": self._sender,
             "to": [to],
-            "subject": "Your Ledgerline sign-in link",
-            "text": (
-                f"Sign in to Ledgerline:\n\n{link}\n\n"
-                f"The link works once and expires in {minutes} minutes. "
-                "If you didn't ask for it, you can ignore this email."
-            ),
+            "subject": _subject(code),
+            "text": _body(link, code, minutes),
         }
         request = Request(
             RESEND_URL,
@@ -61,11 +74,45 @@ class ResendSender:
             raise EmailError("the email provider did not accept the message") from None
 
 
+class SmtpSender:
+    """Any SMTP server over TLS, for example Gmail with an app password."""
+
+    def __init__(self, host: str, port: int, username: str, password: str, sender: str) -> None:
+        self._host, self._port = host, port
+        self._username, self._password = username, password
+        self._sender = sender
+
+    def send_sign_in_link(self, *, to: str, link: str, code: str, minutes: int) -> None:
+        message = EmailMessage()
+        message["From"] = self._sender
+        message["To"] = to
+        message["Subject"] = _subject(code)
+        message.set_content(_body(link, code, minutes))
+        try:
+            with smtplib.SMTP_SSL(self._host, self._port, timeout=15, context=ssl.create_default_context()) as server:
+                server.login(self._username, self._password)
+                server.send_message(message)
+        except smtplib.SMTPAuthenticationError:
+            raise EmailError("the mail server refused the username or password") from None
+        except (smtplib.SMTPException, OSError):
+            raise EmailError("the mail server did not accept the message") from None
+
+
 def sender_from_settings(settings: Settings) -> EmailSender:
     if settings.email_provider == "resend":
         if not settings.resend_api_key or not settings.email_from:
             raise EmailError("RESEND_API_KEY and EMAIL_FROM are required")
         return ResendSender(settings.resend_api_key, settings.email_from)
+    if settings.email_provider == "smtp":
+        if not settings.smtp_username or not settings.smtp_password:
+            raise EmailError("SMTP_USERNAME and SMTP_PASSWORD are required")
+        return SmtpSender(
+            settings.smtp_host,
+            settings.smtp_port,
+            settings.smtp_username,
+            settings.smtp_password,
+            settings.email_from or settings.smtp_username,
+        )
     if settings.email_provider == "console":
         # Printing live sign-in links into a deployed server's logs would hand
         # accounts to anyone who can read them.

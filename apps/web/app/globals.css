@@ -489,6 +489,8 @@ h2.section-title { font-family: var(--font-serif); font-weight: 400; font-size: 
 .auth-input::placeholder { color: var(--faint); }
 .auth-input:focus-visible, .auth-card .btn:focus-visible, .auth-note a:focus-visible, .auth-demo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .auth-card > .auth-error { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--negative-solid); border-radius: var(--radius-sm); color: var(--negative); font-size: 12.5px; }
+.auth-code { text-align: center; font-family: var(--font-mono); font-size: 22px; letter-spacing: .3em; }
+.auth-again { display: block; margin-top: 14px; text-align: center; color: var(--mute); font-size: 12px; text-decoration: underline; }
 .auth-sent-to { margin: 0 0 18px; font-family: var(--font-mono); font-size: 12px; color: var(--ink-secondary); overflow-wrap: anywhere; }
 .auth-card .auth-note { margin-top: 24px; text-align: center; }
 .auth-note a { color: var(--mute); text-decoration: underline; }

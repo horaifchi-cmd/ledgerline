@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { requestSignInLink } from "@/app/sign-in/actions";
+import { requestSignInLink, verifySignInCode } from "@/app/sign-in/actions";
 import { SignInView, type SignInState } from "@/components/sign-in-view";
 
 const IDLE: SignInState = { status: "idle" };
@@ -11,6 +11,7 @@ const IDLE: SignInState = { status: "idle" };
 export function SignInForm({ nextPath, urlError, demo }: { nextPath: string; urlError: string | null; demo: boolean }) {
   const router = useRouter();
   const [state, action, pending] = useActionState(requestSignInLink, IDLE);
+  const [codeState, codeAction, codePending] = useActionState(verifySignInCode, { error: null });
   const [demoPending, setDemoPending] = useState(false);
   const [demoFailed, setDemoFailed] = useState(false);
 
@@ -36,6 +37,9 @@ export function SignInForm({ nextPath, urlError, demo }: { nextPath: string; url
       demoPending={demoPending}
       pending={pending}
       action={action}
+      codeState={codeState}
+      codeAction={codeAction}
+      codePending={codePending}
       onDemo={() => void openDemo()}
     />
   );

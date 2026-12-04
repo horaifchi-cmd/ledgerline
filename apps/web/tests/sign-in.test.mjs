@@ -51,7 +51,7 @@ test("the default page offers Google and an email link", () => {
   assert.match(html, /Continue with Google/);
   assert.match(html, /href="\/v1\/auth\/google\/start\?next=%2Fhistory"/);
   assert.match(html, /<label[^>]*for="email"/);
-  assert.match(html, /Email me a sign-in link/);
+  assert.match(html, /Email me a sign-in code/);
   assert.match(html, /not investment advice/);
   assert.match(html, /href="\/terms"/);
   assert.doesNotMatch(html, /Try the demo/);
@@ -61,7 +61,10 @@ test("the sent state", () => {
   const html = render({ state: { status: "sent", email: "a@b.co", minutes: 15 } });
   assert.match(html, /Check your inbox\. The link expires in .*15.* minutes\./s);
   assert.match(html, /Use a different email/);
-  assert.doesNotMatch(html, /<form/);
+  assert.match(html, /autoComplete="one-time-code"/i);
+  assert.match(html, /Verify and sign in/);
+  const wrong = render({ state: { status: "sent", email: "a@b.co", minutes: 15 }, codeState: { error: "code_invalid" } });
+  assert.ok(wrong.includes(ERRORS.code_invalid));
 });
 
 test("every error state has friendly copy", () => {

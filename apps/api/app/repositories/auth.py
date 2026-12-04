@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -11,11 +12,13 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from ..config import settings
 from ..models import Entitlement, LoginToken, Profile, UsageLedger, User
 from . import users
 
 PER_EMAIL_PER_HOUR = 5
 PER_IP_PER_HOUR = 20
+MAX_CODE_ATTEMPTS = 5
 
 FREE_PLAN = {
     "plan": "free",
@@ -38,7 +41,13 @@ def _hash(token: str) -> bytes:
     return hashlib.sha256(token.encode()).digest()
 
 
-def issue_token(db: Session, email: str, ip: str, ttl_minutes: int) -> str:
+def _code_hash(email: str, code: str) -> bytes:
+    # Six digits are guessable from a plain hash, so this one is keyed.
+    return hmac.new(settings.session_secret.encode(), f"login-code:{email}:{code}".encode(), hashlib.sha256).digest()
+
+
+def issue_token(db: Session, email: str, ip: str, ttl_minutes: int) -> tuple[str, str]:
+    """Return (link token, 6-digit code) for one single-use sign-in."""
     # Serialise count-then-insert so parallel requests cannot slip past a limit.
     db.execute(text("SELECT pg_advisory_xact_lock(hashtext('ledgerline:magic-link'))"))
     since = datetime.now(UTC) - timedelta(hours=1)
@@ -50,16 +59,18 @@ def issue_token(db: Session, email: str, ip: str, ttl_minutes: int) -> str:
         db.rollback()
         raise RateLimited
     token = secrets.token_urlsafe(32)
+    code = f"{secrets.randbelow(1_000_000):06d}"
     db.add(
         LoginToken(
             token_hash=_hash(token),
+            code_hash=_code_hash(email, code),
             email=email,
             ip=ip,
             expires_at=datetime.now(UTC) + timedelta(minutes=ttl_minutes),
         )
     )
     db.commit()
-    return token
+    return token, code
 
 
 def consume_token(db: Session, token: str) -> str | None:
@@ -74,6 +85,29 @@ def consume_token(db: Session, token: str) -> str | None:
     )
     db.commit()
     return email
+
+
+def consume_code(db: Session, email: str, code: str) -> bool:
+    """Check a code against the newest request for this address, once."""
+
+    now = datetime.now(UTC)
+    row = db.scalar(
+        select(LoginToken)
+        .where(LoginToken.email == email)
+        .order_by(LoginToken.created_at.desc(), LoginToken.id.desc())
+        .limit(1)
+        .with_for_update()
+    )
+    if row is None or row.used_at is not None or row.expires_at <= now or row.attempts >= MAX_CODE_ATTEMPTS:
+        db.rollback()
+        return False
+    matches = hmac.compare_digest(bytes(row.code_hash or b""), _code_hash(email, code))
+    if matches:
+        row.used_at = now
+    else:
+        row.attempts += 1
+    db.commit()
+    return matches
 
 
 def sign_in(db: Session, *, email: str, provider: str, google_sub: str | None = None, name: str | None = None) -> tuple[User, str]:

@@ -27,6 +27,12 @@ EMAIL = re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(\.[A-Za-z0-
 SENT_MESSAGE = "Check your inbox. The link expires in {minutes} minutes."
 
 
+class CodeRequest(BaseModel):
+    email: str = Field(max_length=254)
+    code: str = Field(max_length=20)
+    next: str | None = Field(default=None, max_length=512)
+
+
 class MagicLinkRequest(BaseModel):
     email: str = Field(max_length=254)
     next: str | None = Field(default=None, max_length=512)
@@ -56,6 +62,11 @@ def _signed_in(db: Session, next_path: str, failure: str, **identity) -> Redirec
         db.rollback()
         return _failed(failure, next_path)
     response = _app(next_path)
+    _set_session(response, user, plan)
+    return response
+
+
+def _set_session(response, user, plan: str) -> None:
     response.set_cookie(
         SESSION_COOKIE,
         create_session_token(str(user.id), user.email, plan),
@@ -65,6 +76,27 @@ def _signed_in(db: Session, next_path: str, failure: str, **identity) -> Redirec
         samesite="lax",
         secure=_secure(),
     )
+
+
+@router.post("/code")
+def verify_code(body: CodeRequest, db: Session = Depends(get_db)) -> JSONResponse:
+    email = body.email.strip().lower()
+    code = "".join(body.code.split())
+    invalid = HTTPException(
+        status_code=400,
+        detail={"code": "code_invalid", "message": "That code isn't right or has expired."},
+    )
+    if not EMAIL.fullmatch(email) or not re.fullmatch(r"[0-9]{6}", code):
+        raise invalid
+    if not auth_repo.consume_code(db, email, code):
+        raise invalid
+    try:
+        user, plan = auth_repo.sign_in(db, email=email, provider="email")
+    except auth_repo.AccountUnavailable:
+        db.rollback()
+        raise invalid from None
+    response = JSONResponse({"ok": True, "next": safe_next(body.next)})
+    _set_session(response, user, plan)
     return response
 
 
@@ -75,12 +107,12 @@ def request_magic_link(body: MagicLinkRequest, request: Request, db: Session = D
         raise HTTPException(status_code=422, detail={"code": "invalid_email", "message": "Enter a valid email address."})
     try:
         sender = sender_from_settings(settings)
-        token = auth_repo.issue_token(db, email, client_ip(request), settings.magic_link_ttl_minutes)
+        token, code = auth_repo.issue_token(db, email, client_ip(request), settings.magic_link_ttl_minutes)
         query = {"token": token}
         if safe_next(body.next) != "/":
             query["next"] = safe_next(body.next)
         link = f"{settings.app_url}/v1/auth/magic-link/verify?{urlencode(query)}"
-        sender.send_sign_in_link(to=email, link=link, minutes=settings.magic_link_ttl_minutes)
+        sender.send_sign_in_link(to=email, link=link, code=code, minutes=settings.magic_link_ttl_minutes)
     except auth_repo.RateLimited:
         raise HTTPException(
             status_code=429,

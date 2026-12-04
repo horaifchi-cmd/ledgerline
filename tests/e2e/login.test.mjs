@@ -101,3 +101,17 @@ test("request a link, open it, land signed in, sign out", async () => {
   const access = apiLog.split("\n").filter((line) => line.includes("GET /v1/auth/magic-link/verify"));
   assert.ok(access.length > 0 && access.every((line) => !line.includes(token)), "the token is not in the access log");
 });
+
+test("typing the emailed code signs in", async () => {
+  const email = `code-${Date.now()}@auth-e2e.local`;
+  const page = await (await fetch(`${WEB}/sign-in`)).text();
+  const sent = await (await fetch(`${WEB}/sign-in`, { method: "POST", headers: { origin: WEB }, body: formBody(page, email) })).text();
+  const code = await until(async () => apiLog.match(new RegExp(`sign-in code for ${email}: (\\d{6})`))?.[1], "the printed code");
+  const body = formBody(sent, email);
+  body.set("code", code);
+  const verified = await fetch(`${WEB}/sign-in`, { method: "POST", headers: { origin: WEB }, body, redirect: "manual" });
+  assert.equal(verified.status, 303);
+  const cookie = verified.headers.getSetCookie().find((value) => value.startsWith("mi_session=")).split(";")[0];
+  const home = await fetch(`${WEB}/`, { headers: { cookie }, redirect: "manual" });
+  assert.ok((await home.text()).includes(email));
+});

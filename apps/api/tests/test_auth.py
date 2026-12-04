@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete, select, text, update
 
 from app.auth import google
-from app.auth.email import EmailError, ResendSender, sender_from_settings
+from app.auth.email import EmailError, ResendSender, SmtpSender, sender_from_settings
 from app.auth import email as email_module
 from app.auth.safety import RedactSecrets, client_ip_proof, safe_next
 from app.config import settings
@@ -311,6 +311,87 @@ def test_resend_request(monkeypatch: pytest.MonkeyPatch) -> None:
         return Reply()
 
     monkeypatch.setattr(email_module, "urlopen", fake)
-    ResendSender("re_key", "Ledgerline <hi@example.com>").send_sign_in_link(to="a@b.co", link="https://x/y", minutes=15)
+    ResendSender("re_key", "Ledgerline <hi@example.com>").send_sign_in_link(to="a@b.co", link="https://x/y", code="012345", minutes=15)
     assert seen["url"] == "https://api.resend.com/emails" and seen["auth"] == "Bearer re_key"
     assert seen["body"]["to"] == ["a@b.co"] and "https://x/y" in seen["body"]["text"]
+
+
+def _code(capsys) -> str:
+    return re.findall(r"sign-in code for \S+: (\d{6})", capsys.readouterr().out)[-1]
+
+
+def _verify(web: TestClient, email: str, code: str, **extra):
+    return web.post("/v1/auth/code", json={"email": email, "code": code, **extra})
+
+
+def _wrong(code: str) -> str:
+    return f"{(int(code) + 1) % 1_000_000:06d}"
+
+
+def test_asking_for_a_code_does_not_sign_anyone_in(web: TestClient, capsys) -> None:
+    response = _request(web, "waiting" + DOMAIN)
+    assert SESSION_COOKIE not in response.headers.get("set-cookie", "")
+    assert web.get("/v1/me").status_code == 401
+    assert _code(capsys) not in response.text
+
+
+def test_code_signs_in_once(web: TestClient, capsys) -> None:
+    _request(web, "coder" + DOMAIN)
+    code = _code(capsys)
+    with SessionLocal() as db:
+        assert code.encode() not in bytes(db.scalar(select(LoginToken)).code_hash)
+    ok = _verify(web, "Coder" + DOMAIN, f"{code[:3]} {code[3:]}", next="/history")
+    assert ok.status_code == 200 and ok.json()["next"] == "/history", ok.text
+    assert web.get("/v1/me").status_code == 200
+    web.cookies.clear()
+    assert _verify(web, "coder" + DOMAIN, code).status_code == 400
+
+
+def test_five_wrong_guesses_burn_the_code(web: TestClient, capsys) -> None:
+    _request(web, "guess" + DOMAIN)
+    code = _code(capsys)
+    for _ in range(5):
+        assert _verify(web, "guess" + DOMAIN, _wrong(code)).status_code == 400
+    assert _verify(web, "guess" + DOMAIN, code).status_code == 400
+    assert web.get("/v1/me").status_code == 401
+
+
+def test_only_the_newest_code_for_that_address_works(web: TestClient, capsys) -> None:
+    _request(web, "twice" + DOMAIN)
+    old = _code(capsys)
+    _request(web, "twice" + DOMAIN)
+    new = _code(capsys)
+    assert _verify(web, "other" + DOMAIN, new).status_code == 400
+    if old != new:
+        assert _verify(web, "twice" + DOMAIN, old).status_code == 400
+    assert _verify(web, "twice" + DOMAIN, new).status_code == 200
+
+
+def test_smtp_sends_the_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict = {}
+
+    class Server:
+        def __init__(self, host, port, **kwargs):
+            seen["server"] = (host, port)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def login(self, user, password):
+            seen["login"] = (user, password)
+
+        def send_message(self, message):
+            seen["message"] = message
+
+    monkeypatch.setattr(email_module.smtplib, "SMTP_SSL", Server)
+    config = replace(settings, email_provider="smtp", smtp_username="me@gmail.com", smtp_password="abcd", email_from="")
+    sender = sender_from_settings(config)
+    assert isinstance(sender, SmtpSender)
+    sender.send_sign_in_link(to="you@gmail.com", link="https://x/y", code="012345", minutes=15)
+    assert seen["server"] == ("smtp.gmail.com", 465) and seen["login"] == ("me@gmail.com", "abcd")
+    assert seen["message"]["To"] == "you@gmail.com" and "012345" in seen["message"].get_content()
+    with pytest.raises(EmailError):
+        sender_from_settings(replace(config, smtp_password=""))

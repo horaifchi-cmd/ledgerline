@@ -5,6 +5,8 @@ export type SignInState =
   | { status: "sent"; email: string; minutes: number }
   | { status: "error"; code: string; email: string };
 
+export type CodeState = { error: string | null };
+
 type Props = {
   nextPath: string;
   state: SignInState;
@@ -14,12 +16,16 @@ type Props = {
   pending: boolean;
   action?: (formData: FormData) => void;
   onDemo?: () => void;
+  codeState?: CodeState;
+  codePending?: boolean;
+  codeAction?: (formData: FormData) => void;
 };
 
 /** Presentation only, so every state can be rendered and tested on its own. */
-export function SignInView({ nextPath, state, urlError, demo, demoPending, pending, action, onDemo }: Props) {
+export function SignInView({ nextPath, state, urlError, demo, demoPending, pending, action, onDemo, codeState, codePending, codeAction }: Props) {
   const query = nextPath === "/" ? "" : `?next=${encodeURIComponent(nextPath)}`;
   const error = errorMessage(state.status === "error" ? state.code : urlError);
+  const codeError = errorMessage(codeState?.error);
 
   return (
     <div className="auth-card">
@@ -27,10 +33,33 @@ export function SignInView({ nextPath, state, urlError, demo, demoPending, pendi
       <h2 id="auth-heading">{state.status === "sent" ? "Almost there." : "Sign in to Ledgerline."}</h2>
 
       {state.status === "sent" ? (
-        <div role="status">
-          <p>Check your inbox. The link expires in {state.minutes || LINK_MINUTES} minutes.</p>
+        <div>
+          <p role="status">Check your inbox. The link expires in {state.minutes || LINK_MINUTES} minutes.</p>
           <p className="auth-sent-to">{state.email}</p>
-          <a className="btn auth-submit" href={`/sign-in${query}`}>Use a different email</a>
+          {codeError ? (
+            <p className="auth-error" role="alert" id="code-error">{codeError}</p>
+          ) : null}
+          <form action={codeAction}>
+            <input type="hidden" name="email" value={state.email} />
+            <input type="hidden" name="next" value={nextPath} />
+            <label className="auth-label" htmlFor="code">6-digit code from the email</label>
+            <input
+              className="auth-input auth-code"
+              id="code"
+              name="code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9 ]{6,7}"
+              maxLength={7}
+              required
+              aria-invalid={codeError ? true : undefined}
+              aria-describedby={codeError ? "code-error" : undefined}
+            />
+            <button type="submit" className="btn btn-primary auth-submit" disabled={codePending}>
+              {codePending ? "Checking…" : "Verify and sign in"}
+            </button>
+          </form>
+          <a className="auth-again" href={`/sign-in${query}`}>Use a different email</a>
         </div>
       ) : (
         <>
@@ -59,7 +88,7 @@ export function SignInView({ nextPath, state, urlError, demo, demoPending, pendi
               aria-describedby={error ? "auth-error" : undefined}
             />
             <button type="submit" className="btn btn-primary auth-submit" disabled={pending}>
-              {pending ? "Sending…" : "Email me a sign-in link"}
+              {pending ? "Sending…" : "Email me a sign-in code"}
             </button>
           </form>
         </>

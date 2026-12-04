@@ -66,11 +66,13 @@ Run the live test against a test database: the suite writes to `DATABASE_URL`.
 
 ## Sign-in
 
-Google (OpenID Connect with PKCE) or an emailed single-use link; no passwords.
+Google (OpenID Connect with PKCE) or an email carrying a 6-digit code and a
+single-use link; no passwords. Five wrong guesses burn a code. Mail goes through
+`EMAIL_PROVIDER=console`, `resend`, or `smtp` (for example Gmail).
 The first sign-in creates a Free account (5 credits a month, 10 watchlist names,
 1D Basic reports). The browser reaches the API's `/v1/auth/*` routes through the
 web origin, and both end in the same signed session cookie as before. Settings are
-listed in `apps/api/.env.example`. Apply `migrations/0004_auth.sql` with
+listed in `apps/api/.env.example`. Apply `migrations/0004_auth.sql` and `0005_login_codes.sql` with
 `python -m app.seed_dev`. With `EMAIL_PROVIDER=console` the link prints in the API
 console. The demo account works only with `DEMO_MODE=true` on both services.
 
