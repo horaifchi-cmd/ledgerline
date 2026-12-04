@@ -38,6 +38,14 @@ def load_env_file() -> None:
                 os.environ.setdefault(key.strip(), value)
 
 
+def _database_url() -> str:
+    url = os.environ.get("DATABASE_URL", "").strip() or "postgresql+psycopg://postgres@127.0.0.1:55432/ledgerline"
+    # Hosts hand out plain postgresql:// addresses; the app uses psycopg.
+    if url.startswith(("postgres://", "postgresql://")):
+        url = "postgresql+psycopg://" + url.split("://", 1)[1]
+    return url
+
+
 def _budget(name: str) -> Optional[float]:
     """Unset means no budget. A set but unreadable budget blocks all spend."""
 
@@ -192,10 +200,7 @@ def load_settings() -> Settings:
         resend_api_key=os.environ.get("RESEND_API_KEY", "").strip(),
         code_ttl_minutes=code_ttl,
         demo_mode=os.environ.get("DEMO_MODE", "").strip().lower() == "true",
-        database_url=os.environ.get(
-            "DATABASE_URL",
-            "postgresql+psycopg://postgres@127.0.0.1:55432/ledgerline",
-        ),
+        database_url=_database_url(),
         session_secret=os.environ.get("SESSION_SECRET", ""),
         web_origins=origins,
         ai_provider=provider,
