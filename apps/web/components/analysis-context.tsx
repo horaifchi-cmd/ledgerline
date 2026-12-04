@@ -1,8 +1,10 @@
 import type { Facts } from "@/lib/analysis";
 import { formatPrice, formatPercent } from "@/lib/format";
 import { Badge } from "@/components/ui";
-import { IconInfo, IconLock, IconCheck } from "@/components/icons";
+import { IconInfo, IconLock } from "@/components/icons";
 import { COPY } from "@/lib/copy";
+import { checkSummary } from "@/lib/checks.mjs";
+import { ordinal } from "@/lib/ordinal.mjs";
 
 function pivotDate(iso: string) {
   return new Intl.DateTimeFormat("en-US", {
@@ -33,7 +35,7 @@ export function AnalysisContext({ facts, price, sym }: { facts: Facts; price: nu
         <div className="ctx-head">
           <h2 id="regime-heading">Regime</h2>
           <div className="grow" />
-          <Badge tone={regimeTone} dot>{facts.regime.agreement}</Badge>
+          <Badge tone={regimeTone} dot>{checkSummary(facts.regime.passed)}</Badge>
         </div>
         <div className="ctx-body">
           <div className="regime-row">
@@ -41,12 +43,16 @@ export function AnalysisContext({ facts, price, sym }: { facts: Facts; price: nu
             <span className="badge warn">Demo</span>
           </div>
           <ul className="check-list">
-            {facts.regime.checks.map((check, index) => (
-              <li key={check} className={facts.regime.passed[index] ? "pass" : undefined}>
-                {facts.regime.passed[index] ? <IconCheck size={12} /> : <span className="no">·</span>}
-                <span>{check}</span>
-              </li>
-            ))}
+            {facts.regime.checks.map((check, index) => {
+              const passed = facts.regime.passed[index] === true;
+              return (
+                <li key={check} className={passed ? "pass" : "fail"}>
+                  <span className="mark" aria-hidden="true">{passed ? "✓" : "✗"}</span>
+                  <span className="visually-hidden">{passed ? "Passed: " : "Failed: "}</span>
+                  <span>{check}</span>
+                </li>
+              );
+            })}
           </ul>
           <p className="levels-note">{COPY.chart.context}</p>
         </div>
@@ -79,7 +85,7 @@ export function AnalysisContext({ facts, price, sym }: { facts: Facts; price: nu
         <div className="ctx-head">
           <h2 id="levels-heading">Key levels</h2>
           <div className="grow" />
-          <Badge>0–4 rubric</Badge>
+          <Badge>{COPY.chart.strengthBadge}</Badge>
         </div>
         <div className="ctx-body">
           {facts.levels.map((level) => (
@@ -112,7 +118,7 @@ export function AnalysisContext({ facts, price, sym }: { facts: Facts; price: nu
         <div className="ctx-head">
           <h2 id="scenario-heading">Scenarios</h2>
           <div className="grow" />
-          <Badge tone="accent">Draft contract</Badge>
+          <Badge tone="accent">{COPY.chart.scenarioBadge}</Badge>
         </div>
         {facts.scenarios.map((scenario) => (
           <div className="scenario" key={scenario.title}>
@@ -144,16 +150,13 @@ export function AnalysisContext({ facts, price, sym }: { facts: Facts; price: nu
         <div className="ctx-head">
           <h2 id="evidence-heading">Evidence index</h2>
           <div className="grow" />
-          <Badge>{facts.evidence.length} ids</Badge>
+          <Badge>{facts.evidence.length} tags</Badge>
         </div>
         <div className="ctx-body">
           <div className="evidence">
             {facts.evidence.map((id) => <span className="ev" key={id}>{id}</span>)}
           </div>
-          <p className="levels-note">
-            Every finished sentence must cite one of these ids. The validator rejects unknown
-            ids and uncited numbers; the UI renders the citation, not the model's confidence.
-          </p>
+          <p className="levels-note">{COPY.chart.evidenceNote}</p>
         </div>
       </section>
 
@@ -173,7 +176,7 @@ export function AnalysisContext({ facts, price, sym }: { facts: Facts; price: nu
           </div>
           <div className="kv"><span>Timeframe</span><b>{facts.timeframe}</b></div>
           <div className="kv"><span>ATR 14</span><b>{formatPrice(facts.atr)} · {facts.atrPct.toFixed(2)}%</b></div>
-          <div className="kv"><span>ATR percentile</span><b>{facts.atrPercentile}th</b></div>
+          <div className="kv"><span>ATR percentile</span><b>{ordinal(facts.atrPercentile)}</b></div>
           <div className="kv"><span>RSI 14</span><b>{facts.rsi.toFixed(1)} · {facts.rsiLabel}</b></div>
           <div className="kv"><span>Relative volume</span><b>{facts.relVolume.toFixed(2)}×</b></div>
           <div className="kv"><span>20-bar range</span><b>{facts.low20.toFixed(2)} – {facts.high20.toFixed(2)}</b></div>

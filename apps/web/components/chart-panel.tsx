@@ -7,6 +7,8 @@ import { BarsTable, CandleChart, ChartLegend } from "@/components/candle-chart";
 import type { Frame } from "@/lib/analysis";
 import type { Depth, Timeframe } from "@/lib/types";
 import {
+  COMPACT_WIDTH,
+  COMPACT_WINDOW,
   DEFAULT_WINDOW,
   MIN_WINDOW,
   panWindow,
@@ -24,6 +26,17 @@ export function ChartPanel({ frames, symbol }: { frames: Frame[]; symbol: string
     return Math.max(0, total - Math.min(DEFAULT_WINDOW, total));
   });
   const [showTable, setShowTable] = useState(false);
+  const [defaultWindow, setDefaultWindow] = useState(DEFAULT_WINDOW);
+
+  useEffect(() => {
+    if (!window.matchMedia(`(max-width: ${COMPACT_WIDTH}px)`).matches) return;
+    const total = frames[0]?.bars.length ?? 0;
+    setDefaultWindow(COMPACT_WINDOW);
+    setWindowSize(COMPACT_WINDOW);
+    setStart(Math.max(0, total - Math.min(COMPACT_WINDOW, total)));
+    // Once, on arrival: later zooming and panning are the reader's.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const frame = frames.find((f) => f.id === tf) ?? frames[0];
   const bars = frame?.bars ?? [];
@@ -81,8 +94,8 @@ export function ChartPanel({ frames, symbol }: { frames: Frame[]; symbol: string
   };
 
   const reset = () => {
-    setWindowSize(DEFAULT_WINDOW);
-    setStart(Math.max(0, bars.length - Math.min(DEFAULT_WINDOW, bars.length)));
+    setWindowSize(defaultWindow);
+    setStart(Math.max(0, bars.length - Math.min(defaultWindow, bars.length)));
   };
 
   return (

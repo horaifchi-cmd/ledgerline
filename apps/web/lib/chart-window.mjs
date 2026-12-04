@@ -7,6 +7,9 @@
 
 export const MIN_WINDOW = 30;
 export const DEFAULT_WINDOW = 120;
+/** Fewer bars on a phone, so each candle stays legible. */
+export const COMPACT_WINDOW = 45;
+export const COMPACT_WIDTH = 600;
 
 /**
  * Clamp a requested window to the stored series.
