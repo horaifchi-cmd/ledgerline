@@ -94,7 +94,7 @@ export function ChartPanel({ frames, symbol }: { frames: Frame[]; symbol: string
         {frame.status === "insufficient_history" ? (
           <span className="badge warn">Insufficient history</span>
         ) : null}
-        <span className="badge">Server bars</span>
+        <span className="badge">Price bars</span>
         <div className="grow" />
         <ChartLegend />
       </div>
