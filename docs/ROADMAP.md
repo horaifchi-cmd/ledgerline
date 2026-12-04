@@ -196,12 +196,18 @@ Public `/tools/risk-calculator`, Free plan limits from
 The chart page's separate browser analysis has since been removed: it reads
 `GET /v1/instruments/{symbol}/context`, the same engine run a Deep report stores.
 
-### Legal pages and cookie choice — in review
+### Legal pages and cookie choice — merged (PR #9)
 
 Privacy, Terms and Risk Disclaimer drafts (`docs/legal/`, unreviewed), a cookie
 choice that keeps optional scripts off by default, and a local demo-credit tool.
 Hosting options are proposed in `docs/DEPLOY.md`. Payments later: YouCan Pay,
 prepaid, no automatic renewal.
+
+### Beta deployment — prepared, not deployed
+
+Render and Neon setup in `render.yaml` and `docs/DEPLOY.md`: one-time database
+step without a demo user, startup safety checks, backup and outside-check scripts.
+Rehearsed locally; nothing is live.
 
 ### M6: History and notes (1.5 weeks) — shipped in fixture build
 
